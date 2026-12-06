@@ -98,7 +98,13 @@ jobs:
 
       - name: Install Qt and PortAudio system libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio
+          # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
+          # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
+          pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
+          pactl info
 
       - name: Install dependencies and PyInstaller
         run: python -m pip install -r requirements.txt pyinstaller
