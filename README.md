@@ -1,25 +1,29 @@
-<img src="assets/banner.png" alt="RySRT — live offline subtitles for your microphone" width="100%">
+<img src="assets/banner.png" alt="RySRT — real-time offline subtitles for your microphone, faster than real time" width="100%">
 
 <h1 align="center"><img src="assets/logo.png" width="36" alt="RySRT logo"> RySRT</h1>
 
-<p align="center"><strong>Live offline subtitles and transcripts from your microphone, saved as SRT and TXT while you speak.</strong><br>Desktop app for Windows, macOS and Linux · plus a Streamlit web UI · powered by <a href="https://github.com/dkaraush/tinyasr">tinyasr</a></p>
+<p align="center"><strong>Real-time offline subtitles from your microphone: the text appears as you speak, and recorded files are transcribed faster than real time.</strong><br>Desktop app for Windows, macOS and Linux · plus a Streamlit web UI · powered by <a href="https://github.com/dkaraush/tinyasr">tinyasr</a></p>
 
 <p align="center">
+<img src="https://img.shields.io/badge/⚡-Real--time-FF4D6D" alt="Real-time: text appears while you speak">
+<img src="https://img.shields.io/badge/Faster%20than%20real%20time-~17%C3%97-22D3EE" alt="About 17 times faster than real time">
 <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
 <img src="https://img.shields.io/badge/UI-PySide6%20%C2%B7%20Streamlit-7C5CFF" alt="PySide6 and Streamlit">
 <img src="https://img.shields.io/badge/engine-native%20Rust-orange" alt="Native Rust engine">
 <img src="https://img.shields.io/badge/license-tinyasr%20GPL--3.0--or--later-green" alt="GPL-3.0-or-later">
+<img src="https://img.shields.io/badge/tests-59%20passing-brightgreen" alt="59 unit tests">
 </p>
 
 **English | [فارسی](README.fa.md)**
 
-RySRT listens to your microphone, transcribes it live on your own machine, and turns the result into a subtitled `.srt` file and a `.txt` transcript. Nothing is sent to a cloud service. Audio is resampled to 16 kHz and streamed to a native Rust engine ([tinyasr](https://github.com/dkaraush/tinyasr)) through `ctypes`.
+RySRT listens to your microphone, transcribes it **live on your own machine** and turns the result into a subtitled `.srt` file and a `.txt` transcript. **It is real-time**: the text and the subtitle file are produced *while you speak*, not after you stop. **And it is very fast**: the native engine is quicker than real time by a wide margin, so it keeps up with speech and reads a recorded file in a fraction of its length. Nothing is sent to a cloud service. Audio is resampled to 16 kHz and streamed to a native Rust engine ([tinyasr](https://github.com/dkaraush/tinyasr)) through `ctypes`.
 
 ## Features
 
+- **Real-time, very fast** — recognition runs *while* you speak, and the engine works much faster than real time: a 27-second clip was transcribed in about **1.6 seconds (≈17× real time)** on the development machine (CPU only, `en-fa` model, 2 threads, beam width 4; 13–17× across repeated runs). Longer files do better, because loading the model is paid once.
 - **Record page** — live transcript (bright text is final, dim text is provisional), live subtitle list, input-level meter, elapsed time and inference speed, one big record/stop button (`Ctrl+R`).
 - **Subtitles while you speak** — the SRT file is written to disk during the recording, atomically and at a configurable interval, and finalized when you stop or if something fails.
-- **Video page** — drop a video or audio file and get its `.srt` and `.txt`, with live progress and the subtitles appearing while the file is read.
+- **Video page** — drop a video or audio file and get its `.srt` and `.txt`, with live progress and the subtitles appearing while the file is read, far faster than real time.
 - **Models page** — build the native engine and download any official tinyasr model with a progress bar; delete models you no longer need.
 - **Settings page** — recognition (model, language, microphone, threads, beam width, low CPU), subtitle segmentation with a live preview, output folder, theme and language. Everything applies instantly and is remembered.
 - **English and فارسی** — the whole interface switches language and flips to a right-to-left layout; dark and light themes.
@@ -78,6 +82,36 @@ dist\RySRT.exe
 
 The result is one file (`RySRT.exe` on Windows, about 135 MB because it contains Qt and ffmpeg; `RySRT` on Linux/macOS) that you can copy anywhere. It takes a few seconds to start while it unpacks. Models, the native engine and subtitles are stored in a `tinyasr_data` folder next to the executable, so they are not inside the file. **The engine is built on the machine that runs the app** — see below.
 
+### Install from a Release
+
+Every [GitHub Release](https://github.com/Ryan-PG/Ry-SRT/releases) is built by GitHub Actions from a `v<version>` tag and contains:
+
+| File | What it is |
+| --- | --- |
+| `RySRT-<version>-windows-x64.zip` | The portable `RySRT.exe`: one file, nothing to install. Unzip it wherever you like and double-click it. |
+| `RySRT-Setup-<version>-windows-x64.exe` | A Windows installer (Inno Setup): Start-menu entry, optional desktop shortcut, uninstall entry. Per-user, so it needs no administrator rights. |
+| `RySRT-<version>-linux-x64.tar.gz` | The portable Linux executable: `tar -xzf` it, then `chmod +x RySRT`. |
+| `RySRT-<version>-macos-arm64.zip` / `-macos-x64.zip` | The portable macOS executable for Apple silicon or Intel Macs. |
+| `rysrt-<version>-py3-none-any.whl` | The Python package, for people who already have Python 3.10+. |
+| `SHA256SUMS` | Checksums of every file above. |
+
+The portable files need no installation. **None of them contains the models or the speech engine**, and **the engine must be built on the computer that runs RySRT** — so after installing, do the two steps in [First launch](#first-launch-one-time-setup): build the engine and download a model on the **Models** page.
+
+- **Windows**: the files are not code-signed, so SmartScreen shows *Windows protected your PC*. Click **More info → Run anyway**. Building the engine on Windows needs the Visual Studio C++ Build Tools.
+- **macOS**: the app is not signed with an Apple Developer certificate, so Gatekeeper blocks it at first. Run `xattr -d com.apple.quarantine /path/to/RySRT` once, or right-click it and choose **Open**. Then grant it microphone access.
+- **Linux**: the executable needs Qt's system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2` on Debian/Ubuntu.
+
+With the wheel:
+
+```sh
+python -m pip install rysrt-<version>-py3-none-any.whl
+rysrt            # the desktop app
+```
+
+The wheel installs the desktop app as the `rysrt` command and its modules (`tinyasr_streamlit` is the web UI module). The package is not on PyPI: install it from the release file, or from a checkout with `python -m pip install .`.
+
+To publish a new release, set `__version__` in `rysrt/__init__.py`, push a tag with the same number (`v1.2.3`) and the [Release workflow](.github/workflows/release.yml) runs the tests, builds everything above and attaches it to the release. The tag must match `__version__`, otherwise the run stops.
+
 ## First launch: one-time setup
 
 RySRT needs two things before it can transcribe anything. Both are done on the **Models** page.
@@ -107,8 +141,10 @@ If speech recognition cannot keep up, lower the beam width, raise the CPU thread
 ## Transcribe a video or audio file
 
 1. Open **Video** and choose a file, or drop it anywhere on that page: MP4, MKV, MOV, WebM, MP3, WAV, M4A, OGG, FLAC and anything else ffmpeg can read.
-2. RySRT extracts the sound, reads the file with the engine's whole-file pass (faster than real time) and shows the subtitles as they come. Model, language, threads, beam width and subtitle settings come from **Settings**.
+2. RySRT extracts the sound, reads the file with the engine's whole-file pass — **real-time and much faster than real time** — and shows the subtitles as they come. Model, language, threads, beam width and subtitle settings come from **Settings**.
 3. When it finishes, `<name>.srt` and `<name>.txt` are next to the video. An existing file with that name is never overwritten (`<name>_1.srt` is used instead). **Cancel** keeps the subtitles found up to that point.
+
+**Measured speed:** a 27-second Persian video (MP4) and the same sound as MP3 were each transcribed in **1.6 seconds, about 17× real time**, on the development machine (CPU only, `en-fa` model, 2 threads, beam width 4). The first subtitles were on screen after 0.85 s, while the file was still being read. Longer files do better, because loading the model is paid once; the time depends on the CPU and on the beam width.
 
 <img src="assets/screenshots/video-dark-en.png" alt="RySRT video page" width="100%">
 
@@ -141,6 +177,7 @@ Settings are stored by Qt (`QSettings`): the registry on Windows, `~/Library/Pre
 Only words the engine has **committed** go into the transcript and the subtitle file; provisional (dim) words are shown but never saved. If the engine replaces its committed history (`replace`), the subtitles are rebuilt and the file is rewritten.
 
 - Each subtitle starts at the `start` of its first word and ends at the `end` of its last.
+- A two-line subtitle is balanced: when wrapping would leave one word alone on the second line, the split whose lines differ least in length is used, as long as both stay within the character limit.
 - Ceilings win over preferences: when limits cannot all be met, minimum word count and pause are dropped first, and a word longer than the line limit is never split.
 - Words joined without a space (`join`, e.g. punctuation attached to the previous word) stay together and count as one word. Characters are counted as Unicode code points.
 - The file is named `subtitles_YYYYMMDD_HHMMSS_id.srt`, so recordings never overwrite each other. It is written through a temporary file and an atomic rename; nothing is written before the first subtitle is complete. The first subtitle is saved immediately, then the file is rewritten at the configured interval, on stop, and on error.
@@ -177,13 +214,17 @@ flowchart LR
 
 | File | Role |
 | --- | --- |
-| `rysrt/` | Desktop app: `app.py` (window and pages), `theme.py` (style sheets), `i18n.py` (English and Persian strings), `settings.py`, `widgets.py`, `workers.py`. |
+| `rysrt/` | Desktop app: `app.py` (window and pages), `video.py` (Video page), `theme.py` (style sheets), `i18n.py` (English and Persian strings), `settings.py`, `widgets.py`, `workers.py`, `__main__.py` (entry point). |
 | `tinyasr_streamlit.py` | Streamlit web UI. |
 | `tinyasr_core.py` | Shared core: engine build, model download, the ctypes wrapper and the microphone `Recorder`. |
 | `media_transcribe.py` | Video and audio files: ffmpeg decoding and the whole-file pass, writing `.srt` and `.txt` next to the file. |
 | `subtitle_srt.py` | Subtitle segmentation, SRT formatting, event handling and the atomic incremental store. No UI, audio or engine imports. |
+| `pyproject.toml` | The `rysrt` Python package (wheel): its modules, the `rysrt` command and the images it loads. |
+| `packaging/installer.iss` | The Windows installer (Inno Setup). |
+| `.github/workflows/` | `ci.yml` runs the tests on every push and pull request; `release.yml` builds the release files. |
 | `assets/` | Logo, banner, icons and screenshots. `tools/make_assets.py` renders them from SVG. |
-| `tests/` | Unit tests. |
+| `tools/` | `make_assets.py` (images), `screenshot.py` (page screenshots), `smoke_exe.py` (starts the frozen executable in CI), `release_notes.py` (writes the release notes). |
+| `tests/` | The 59 unit tests. |
 | `rysrt.spec` | PyInstaller build. |
 
 The compiled library does the recognition and the voice-activity detection; Python owns the microphone stream, the UI and the files, and releases native sessions and models when a recording ends.
@@ -205,13 +246,14 @@ The compiled library does the recognition and the voice-activity detection; Pyth
 ```powershell
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m unittest discover -s tests
-.venv\Scripts\python -m compileall -q tinyasr_core.py subtitle_srt.py tinyasr_streamlit.py rysrt tools tests
+.venv\Scripts\python -m compileall -q tinyasr_core.py subtitle_srt.py tinyasr_streamlit.py media_transcribe.py rysrt tools tests
 .venv\Scripts\python -m pip check
 .venv\Scripts\python tools/screenshot.py        # renders every page to PNG for layout review
 .venv\Scripts\python tools/make_assets.py       # re-renders logo, banner and icons from the SVG sources
+.venv\Scripts\python -m pip wheel . --no-deps --wheel-dir dist   # builds the wheel
 ```
 
-The tests need no microphone, native engine or model: subtitle timing and segmentation, Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording), and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available).
+The same checks run on GitHub Actions for every push and pull request, on Windows, Linux and macOS ([Build check](.github/workflows/ci.yml)). The tests need no microphone, native engine or model, so CI never builds the engine: **59 tests** cover subtitle timing and segmentation (including the two-line balance), Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording, the `--smoke-test` exit), the Streamlit page against a fake engine, model and microphone, and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available). The release workflow additionally starts the frozen executable with `RySRT --smoke-test` and requires it to exit with code 0.
 
 Model downloads and a source build need internet once; afterwards everything works offline. Upstream publishes no checksums; the engine validates a model when loading it.
 

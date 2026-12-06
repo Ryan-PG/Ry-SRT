@@ -67,6 +67,16 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install Qt and PortAudio system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio
+          # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
+          # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
+          pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
+          pactl info
+
       - name: Build the wheel
         run: python -m pip wheel . --no-deps --wheel-dir wheel
 
