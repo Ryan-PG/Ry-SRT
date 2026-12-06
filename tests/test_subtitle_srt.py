@@ -92,6 +92,19 @@ class SegmentationTests(unittest.TestCase):
         self.assertEqual([x.lines for x in two], [['سلام این یک آزمون', 'است برای زیرنویس'], ['فارسی و باید درست', 'شکسته شود']])
         self.assertTrue(all(len(line) <= 20 for x in two for line in x.lines))
 
+    def test_no_single_word_on_the_last_line(self):
+        seen_in_a_real_transcript = 'حالا این اس آرتی‌هایی که اینجا می‌تونیم داشته'
+        s = build_subtitles(words(seen_in_a_real_transcript), SubtitleSettings(min_words=1, max_words=99, max_duration=99, max_chars=42, max_lines=2))
+        self.assertEqual(len(s), 1)
+        first, second = s[0].lines
+        self.assertEqual(' '.join((first + ' ' + second).split()), seen_in_a_real_transcript)
+        self.assertLessEqual(max(len(first), len(second)), 42)
+        self.assertGreater(len(second.split()), 1)
+        balanced = build_subtitles(words('aaa bbb ccc'), SubtitleSettings(min_words=1, max_words=99, max_duration=99, max_chars=7, max_lines=2))
+        self.assertEqual([x.lines for x in balanced], [['aaa', 'bbb ccc']])
+        two_words = build_subtitles(words('aaaaaaaa bbb'), SubtitleSettings(min_words=1, max_words=99, max_duration=99, max_chars=7, max_lines=2))
+        self.assertEqual([x.lines for x in two_words], [['aaaaaaaa', 'bbb']])
+
     def test_long_word_is_never_split(self):
         s = build_subtitles(words('کوتاه ' + 'طولانی' * 10 + ' پایان'), SubtitleSettings(min_words=1, max_chars=10, max_lines=1))
         self.assertEqual(texts(s), ['کوتاه', 'طولانی' * 10, 'پایان'])

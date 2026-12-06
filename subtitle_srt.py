@@ -130,6 +130,15 @@ def _wrap(units, settings):
         line.append(unit)
     if line:
         lines.append(line)
+    if len(lines) == 2 and len(lines[1]) == 1:
+        # a single word alone on the second line: of the split points that keep both lines within max_chars, take
+        # the one whose lines differ least in length
+        text = lambda units: words_text([t for x in units for t in x['tokens']]).strip()
+        splits = [(abs(len(text(lines[0][:head])) - len(text(lines[0][head:] + lines[1]))), head)
+                  for head in range(1, len(lines[0])) if len(text(lines[0][head:] + lines[1])) <= settings.max_chars]
+        if splits:
+            head = min(splits)[1]
+            lines = [lines[0][:head], lines[0][head:] + lines[1]]
     return [words_text([t for x in l for t in x['tokens']]).strip() for l in lines]
 
 
