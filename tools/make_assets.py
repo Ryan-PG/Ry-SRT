@@ -66,7 +66,7 @@ def render(source, target, width, height=None):
 
 
 def banner():
-    """banner.svg artwork plus its title, tagline and chips."""
+    """banner.svg artwork plus its title, tagline and chips (the text lives here, not in the SVG: see banner.svg)."""
     image, painter = painter_for(2560, 800)
     QSvgRenderer(str(ASSETS / 'banner.svg')).render(painter, QRectF(image.rect()))
 
@@ -77,31 +77,40 @@ def banner():
     painter.drawText(QPointF(800, 364), 'Ry')
     painter.setPen(QColor('#8FE9F7'))
     painter.drawText(QPointF(800 + QFontMetricsF(title).horizontalAdvance('Ry'), 364), 'SRT')
-    painter.setFont(QFont(FONT, 54))
+    # 46 px keeps the tagline clear of the caption card, which starts at x = 2200
+    painter.setFont(QFont(FONT, 46))
     painter.setPen(QColor('#B9C2D6'))
-    painter.drawText(QPointF(808, 508), 'Live offline subtitles for your microphone')
+    painter.drawText(QPointF(808, 476), 'Real-time offline subtitles for your microphone')
 
     chip_font = QFont(FONT, 34, QFont.Weight.DemiBold)
     metrics = QFontMetricsF(chip_font)
-    x = 808.0
-    for label, color, text_color, fill_alpha, line_alpha in (
-            ('100% local', '#7C5CFF', '#D6CBFF', 0.2, 0.6), ('SRT + TXT', '#22D3EE', '#A6F0FA', 0.14, 0.55),
-            ('Windows · macOS · Linux', '#FFFFFF', '#E6EAF2', 0.07, 0.22)):
-        width = metrics.horizontalAdvance(label) + 56
-        fill, stroke = QColor(color), QColor(color)
-        fill.setAlphaF(fill_alpha)
-        stroke.setAlphaF(line_alpha)
-        painter.setBrush(fill)
-        painter.setPen(QPen(stroke, 2))
-        painter.drawRoundedRect(QRectF(x, 566, width, 78), 39, 39)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setFont(chip_font)
-        painter.setPen(QColor(text_color))
-        painter.drawText(QRectF(x, 566, width, 78), int(Qt.AlignmentFlag.AlignCenter), label)
-        x += width + 24
+    # (label, colour, text colour, fill alpha, line alpha); the first row is the claim the app makes
+    rows = (
+        (540, (('Real-time', '#FF4D6D', '#FFD1DA', 0.24, 0.8), ('Faster than real time', '#22D3EE', '#A6F0FA', 0.18, 0.7),
+               ('100% local', '#7C5CFF', '#D6CBFF', 0.2, 0.6), ('SRT + TXT', '#FFFFFF', '#E6EAF2', 0.07, 0.22))),
+        (644, (('Windows · macOS · Linux', '#FFFFFF', '#E6EAF2', 0.07, 0.22), ('English · Persian & more', '#FFFFFF', '#E6EAF2', 0.07, 0.22))),
+    )
+    right_edge, lowest = 0.0, 0.0
+    for top, chips in rows:
+        x = 808.0
+        for label, color, text_color, fill_alpha, line_alpha in chips:
+            width = metrics.horizontalAdvance(label) + 56
+            fill, stroke = QColor(color), QColor(color)
+            fill.setAlphaF(fill_alpha)
+            stroke.setAlphaF(line_alpha)
+            painter.setBrush(fill)
+            painter.setPen(QPen(stroke, 2))
+            painter.drawRoundedRect(QRectF(x, top, width, 78), 39, 39)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setFont(chip_font)
+            painter.setPen(QColor(text_color))
+            painter.drawText(QRectF(x, top, width, 78), int(Qt.AlignmentFlag.AlignCenter), label)
+            x += width + 24
+        right_edge, lowest = max(right_edge, x - 24), max(lowest, top + 78)
     painter.end()
     image.save(str(ASSETS / 'banner.png'))
-    print('wrote', ASSETS / 'banner.png', image.width(), 'x', image.height())
+    print('wrote', ASSETS / 'banner.png', image.width(), 'x', image.height(), f'- chips end at x={right_edge:.0f} (caption card starts at 2200), y={lowest:.0f} (canvas is 800 high), '
+                 f'tagline ends at x={800 + QFontMetricsF(QFont(FONT, 46)).horizontalAdvance("Real-time offline subtitles for your microphone"):.0f}')
 
 
 if __name__ == '__main__':

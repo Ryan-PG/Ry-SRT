@@ -54,7 +54,8 @@
     <rect x="324" y="494" width="150" height="10" rx="5" fill="url(#cue)"/>
     <rect x="324" y="516" width="232" height="10" rx="5" fill="#FFFFFF" opacity=".55"/>
 
-    <!-- title -->
+    <!-- title, tagline and chips (Real-time · Faster than real time · 100% local · SRT + TXT …) are drawn by
+         QPainter in tools/make_assets.py, because this renderer does not resolve fonts reliably -->
 
     <!-- live caption card -->
     <rect x="2200" y="200" width="250" height="380" rx="34" fill="#121829" stroke="#2A3350" stroke-width="2"/>
@@ -71,5 +72,7 @@
     <rect x="2222" y="452" width="206" height="76" rx="20" fill="#0B1020"/>
     <rect x="2244" y="474" width="120" height="10" rx="5" fill="url(#cue)"/>
     <rect x="2244" y="496" width="162" height="10" rx="5" fill="#FFFFFF" fill-opacity=".55"/>
+    <!-- the pass outruns playback: three chevrons pointing forward -->
+    <path d="M2404 540l14 12-14 12M2422 540l14 12-14 12" fill="none" stroke="#22D3EE" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
   </g>
 </svg>
