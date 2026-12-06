@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.streamlit/
+.pytest_cache/
+*.egg-info/
+
+# Build output
+build/
+dist/
+
+# Models, native engine and recordings made by the app
+tinyasr_data/
+subtitles/
+
+# Local media files: never commit test videos or audio
+/*.mp4
+/*.mkv
+/*.mov
+/*.mp3
+/*.wav
