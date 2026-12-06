@@ -80,7 +80,7 @@ Grant the terminal (or the app) permission to use the microphone in **System Set
 dist\RySRT.exe
 ```
 
-The result is one file (`RySRT.exe` on Windows, about 135 MB because it contains Qt and ffmpeg; `RySRT` on Linux/macOS) that you can copy anywhere. It takes a few seconds to start while it unpacks. Models, the native engine and subtitles are stored in a `tinyasr_data` folder next to the executable, so they are not inside the file. **The engine is built on the machine that runs the app** — see below.
+The result is one file (`RySRT.exe` on Windows, about 135 MB because it contains Qt and ffmpeg; `RySRT` on Linux/macOS) that you can copy anywhere. It takes a few seconds to start while it unpacks. Models, the native engine and subtitles live in a `tinyasr_data` folder next to the executable, so they are not inside the file. **A build you make yourself does not include the engine**: the releases do (next section), or build it on the Models page.
 
 ### Install from a Release
 
@@ -88,17 +88,17 @@ Every [GitHub Release](https://github.com/Ryan-PG/Ry-SRT/releases) is built by G
 
 | File | What it is |
 | --- | --- |
-| `RySRT-<version>-windows-x64.zip` | The portable `RySRT.exe`: one file, nothing to install. Unzip it wherever you like and double-click it. |
-| `RySRT-Setup-<version>-windows-x64.exe` | A Windows installer (Inno Setup): Start-menu entry, optional desktop shortcut, uninstall entry. Per-user, so it needs no administrator rights. |
-| `RySRT-<version>-linux-x64.tar.gz` | The portable Linux executable: `tar -xzf` it, then `chmod +x RySRT`. |
-| `RySRT-<version>-macos-arm64.zip` / `-macos-x64.zip` | The portable macOS executable for Apple silicon or Intel Macs. |
+| `RySRT-<version>-windows-x64-portable.zip` | **Portable**: `RySRT.exe` and the engine, nothing to install. Unzip it wherever you like and double-click `RySRT.exe`. |
+| `RySRT-Setup-<version>-windows-x64.exe` | A Windows installer (Inno Setup): the program and the engine, a Start-menu entry, optional desktop shortcut, uninstall entry. Per-user, so it needs no administrator rights. |
+| `RySRT-<version>-linux-x64-portable.tar.gz` | **Portable** for Linux: `tar -xzf` it, then `chmod +x RySRT`. |
+| `RySRT-<version>-macos-arm64-portable.zip` / `-macos-x64-portable.zip` | **Portable** for Apple silicon or Intel Macs: unzip it and run `RySRT`. |
 | `rysrt-<version>-py3-none-any.whl` | The Python package, for people who already have Python 3.10+. |
 | `SHA256SUMS` | Checksums of every file above. |
 
-The portable files need no installation. **None of them contains the models or the speech engine**, and **the engine must be built on the computer that runs RySRT** — so after installing, do the two steps in [First launch](#first-launch-one-time-setup): build the engine and download a model on the **Models** page.
+The portable packages and the installer need no installation and nothing else set up: **the speech engine is included**, built for the same system. **The models are not included** — after unzipping or installing, do the one step in [First launch](#first-launch-one-time-setup): download a model on the **Models** page.
 
-- **Windows**: the files are not code-signed, so SmartScreen shows *Windows protected your PC*. Click **More info → Run anyway**. Building the engine on Windows needs the Visual Studio C++ Build Tools.
-- **macOS**: the app is not signed with an Apple Developer certificate, so Gatekeeper blocks it at first. Run `xattr -d com.apple.quarantine /path/to/RySRT` once, or right-click it and choose **Open**. Then grant it microphone access.
+- **Windows**: the files are not code-signed, so SmartScreen shows *Windows protected your PC*. Click **More info → Run anyway**.
+- **macOS**: the app is not signed with an Apple Developer certificate, so Gatekeeper blocks it at first. Run `xattr -dr com.apple.quarantine /path/to/unzipped/folder` once, or right-click it and choose **Open**. Then grant it microphone access.
 - **Linux**: the executable needs Qt's system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2` on Debian/Ubuntu.
 
 With the wheel:
@@ -114,9 +114,9 @@ To publish a new release, set `__version__` in `rysrt/__init__.py`, push a tag w
 
 ## First launch: one-time setup
 
-RySRT needs two things before it can transcribe anything. Both are done on the **Models** page.
+From a release, the engine is already there: the only step is downloading a model, on the **Models** page. Running from source or from the wheel (or building the executable yourself), the engine has to be built once, also on the **Models** page.
 
-1. **Build the native engine.** This downloads the [tinyasr source](https://github.com/dkaraush/tinyasr), switches its library target to `cdylib` and runs `cargo build --release --features c-api`. It needs:
+1. **Build the native engine** (not needed from a release). This downloads the [tinyasr source](https://github.com/dkaraush/tinyasr), switches its library target to `cdylib` and runs `cargo build --release --features c-api`. It needs:
    - **Git**
    - **Rust** (install from <https://rustup.rs/>)
    - a **C linker** — on Windows, the *Desktop development with C++* workload of Visual Studio Community or the [C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
@@ -238,7 +238,7 @@ The compiled library does the recognition and the voice-activity detection; Pyth
 | "Microphone error" | Select another device in Settings, grant the OS permission, check PortAudio drivers. |
 | Slow inference or "cannot keep up" | Lower the beam width, raise CPU threads or enable Low CPU mode. |
 | The SRT is not updated | It is rewritten every few seconds — open the folder with **Open folder**. A file held open by another program is retried automatically. |
-| The standalone executable cannot find the engine | Models and the engine live in `tinyasr_data/` next to the executable, and the engine has to be built for that OS and architecture. |
+| The standalone executable cannot find the engine | The engine lives in `tinyasr_data/engine-src/` next to the executable and has to be for that OS and architecture. The release packages include it; an executable built by hand does not, so use **Build native engine** on the Models page. |
 | Settings look wrong | **Reset to defaults** on the Settings page. |
 
 ## Development

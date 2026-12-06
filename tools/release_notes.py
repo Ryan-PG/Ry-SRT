@@ -1,8 +1,22 @@
 """Writes the GitHub release notes: the change list, the files, and what is not in them.
 Usage: python tools/release_notes.py --version 1.0.0 [--previous v0.9.0] [--tag v1.0.0] --out RELEASE_NOTES.md"""
 import argparse
+import re
 import subprocess
 from pathlib import Path
+
+# what each file is, by the part of its name after the version
+WHAT = {'windows-x64-portable.zip': ' — **Portable**: unzip it anywhere and run `RySRT.exe`; the engine is included.',
+        'linux-x64-portable.tar.gz': ' — **Portable**: unpack it anywhere and run `RySRT`; the engine is included.',
+        'macos-arm64-portable.zip': ' — **Portable** for Apple silicon Macs: unzip it anywhere and run `RySRT`.',
+        'macos-x64-portable.zip': ' — **Portable** for Intel Macs: unzip it anywhere and run `RySRT`.',
+        'exe': ' — the installer: shortcuts and an uninstall entry; the engine is included.',
+        'whl': ' — the Python package, for people who already have Python.'}
+
+
+def key(name):
+    """The part of a file name after the version: RySRT-1.0.0-windows-x64-portable.zip -> windows-x64-portable.zip."""
+    return re.sub(r'^RySRT-(Setup-)?[\d.]+-', '', name) if '-portable.' in name else name.rsplit('.', 1)[-1]
 
 
 def changes(previous):
@@ -27,34 +41,30 @@ def main():
              'Real-time, offline subtitles and transcripts: the text appears while you speak, nothing leaves your '
              'computer, and recorded files are transcribed faster than real time.', '',
              '## Read this before the first run', '',
-             '**The models and the speech engine are not in these files.** They are about 35 MB per model plus the '
-             'engine, and the engine has to be built **on the computer that runs RySRT**, for its own operating '
-             'system. On first launch, open the **Models** page and:', '',
-             '1. **Build the native engine.** This needs Git, Rust (<https://rustup.rs/>) and a C linker: on Windows '
-             'the *Desktop development with C++* workload of Visual Studio Community or the C++ Build Tools. '
-             'It takes a few minutes the first time.',
-             '2. **Download a model.** `en-fa` understands Persian and English; every download also fetches '
-             '`silero_vad.onnx`.', '',
-             'Models and the engine are stored in `tinyasr_data/` next to the executable, so keep the program '
-             'folder writable or copy the executable somewhere it is.', '']
-    if any(name.endswith(('-macos-arm64.zip', '-macos-x64.zip')) for name in args.files):
+             'Nothing has to be installed or compiled: the **speech engine is in the package**, built for your '
+             'system. **The models are not**: about 30 MB each, downloaded on the **Models** page.', '',
+             '1. Unzip the package and start `RySRT.exe` (on Linux and macOS, `RySRT`).',
+             '2. Open the **Models** page and **download a model**. `en-fa` understands Persian and English; every '
+             'download also fetches `silero_vad.onnx`.', '',
+             'Models are stored in `tinyasr_data/` next to the executable, so keep the program folder writable or '
+             'copy the program somewhere it is.', '']
+    if any(name.endswith(('-macos-arm64-portable.zip', '-macos-x64-portable.zip')) for name in args.files):
         notes += ['### macOS', '',
                   'The app is **not signed with an Apple Developer certificate**, so Gatekeeper blocks it at '
-                  'first. Unzip it, then run this once in Terminal (adjust the path):', '', '```sh',
-                  'xattr -dr com.apple.quarantine /Applications/RySRT.app', '# or, for the single file:',
-                  'xattr -d com.apple.quarantine ~/Downloads/RySRT', '```', '',
+                  'first. Unzip it, then run this once in Terminal on the unzipped folder (adjust the path); it '
+                  'covers the engine library too:', '', '```sh',
+                  'xattr -dr com.apple.quarantine ~/Downloads/RySRT-*-macos-arm64-portable', '```', '',
                   'Right-click → **Open** also works. Grant the app microphone access in '
                   '**System Settings → Privacy & Security → Microphone**.', '']
-    if any(name.endswith(('-windows-x64.zip', '-windows-x64.exe')) for name in args.files):
+    if any(name.endswith(('-windows-x64-portable.zip', '-windows-x64.exe')) for name in args.files):
         notes += ['### Windows', '',
                   'The executable and the installer are **not code-signed**, so SmartScreen shows "Windows '
-                  'protected your PC". Click **More info → Run anyway**. Building the engine on Windows needs the '
-                  'Visual Studio C++ Build Tools, see above.', '']
+                  'protected your PC". Click **More info → Run anyway**.', '']
     notes += ['### Linux', '',
-              'The single file needs Qt\'s system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 '
+              'The program needs Qt\'s system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 '
               'libfontconfig1 libportaudio2` on Debian/Ubuntu. Make it executable with `chmod +x RySRT`.', '',
               '## Files', '']
-    notes += [f'- `{name}`' for name in args.files]
+    notes += [f'- `{name}`{WHAT.get(key(name), "")}' for name in args.files]
     notes += ['', '`SHA256SUMS` holds the checksum of every file: `sha256sum -c SHA256SUMS` on Linux, '
               '`shasum -a 256 -c SHA256SUMS` on macOS, `certutil -hashfile <file> SHA256` on Windows.', '',
               f'## Changes {since}', '']
