@@ -5,7 +5,7 @@
 <p align="center"><strong>Real-time offline subtitles from your microphone: the text appears as you speak, and recorded files are transcribed faster than real time.</strong><br>Desktop app for Windows, macOS and Linux · plus a Streamlit web UI · powered by <a href="https://github.com/dkaraush/tinyasr">tinyasr</a></p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/⚡-Real--time-FF4D6D" alt="Real-time: text appears while you speak">
+<img src="https://img.shields.io/badge/%E2%9A%A1-Real--time-FF4D6D" alt="Real-time: text appears while you speak">
 <img src="https://img.shields.io/badge/Faster%20than%20real%20time-~17%C3%97-22D3EE" alt="About 17 times faster than real time">
 <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
 <img src="https://img.shields.io/badge/UI-PySide6%20%C2%B7%20Streamlit-7C5CFF" alt="PySide6 and Streamlit">

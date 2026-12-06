@@ -162,7 +162,10 @@ class DesktopAppTests(unittest.TestCase):
         gate = lambda: (release.wait(10), [])[1]
         FakeEngine.script = [[event('commit', 'در حال ضبط')], gate]
         self.window.toggle_recording()
-        self.assertTrue(spin(lambda: self.window.rec and self.window.rec.text.committed and self.window.w['subs'].count() == 1))
+        # wait for one refresh that shows all of it: the worker thread can move on while a refresh is half done
+        listening = lambda: (self.window.rec and self.window.rec.text.committed and self.window.w['subs'].count() == 1
+                             and self.window.w['state_chip'].text() == 'Listening')
+        self.assertTrue(spin(listening))
         self.assertTrue(self.window.w['record_btn'].on)
         self.assertEqual(self.window.w['state_chip'].text(), 'Listening')
         self.assertIn('در حال ضبط', self.window.w['transcript'].toPlainText())
