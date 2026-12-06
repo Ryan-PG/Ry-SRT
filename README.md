@@ -1,0 +1,222 @@
+<img src="assets/banner.png" alt="RySRT — live offline subtitles for your microphone" width="100%">
+
+<h1 align="center"><img src="assets/logo.png" width="36" alt="RySRT logo"> RySRT</h1>
+
+<p align="center"><strong>Live offline subtitles and transcripts from your microphone, saved as SRT and TXT while you speak.</strong><br>Desktop app for Windows, macOS and Linux · plus a Streamlit web UI · powered by <a href="https://github.com/dkaraush/tinyasr">tinyasr</a></p>
+
+<p align="center">
+<img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
+<img src="https://img.shields.io/badge/UI-PySide6%20%C2%B7%20Streamlit-7C5CFF" alt="PySide6 and Streamlit">
+<img src="https://img.shields.io/badge/engine-native%20Rust-orange" alt="Native Rust engine">
+<img src="https://img.shields.io/badge/license-tinyasr%20GPL--3.0--or--later-green" alt="GPL-3.0-or-later">
+</p>
+
+**English | [فارسی](README.fa.md)**
+
+RySRT listens to your microphone, transcribes it live on your own machine, and turns the result into a subtitled `.srt` file and a `.txt` transcript. Nothing is sent to a cloud service. Audio is resampled to 16 kHz and streamed to a native Rust engine ([tinyasr](https://github.com/dkaraush/tinyasr)) through `ctypes`.
+
+## Features
+
+- **Record page** — live transcript (bright text is final, dim text is provisional), live subtitle list, input-level meter, elapsed time and inference speed, one big record/stop button (`Ctrl+R`).
+- **Subtitles while you speak** — the SRT file is written to disk during the recording, atomically and at a configurable interval, and finalized when you stop or if something fails.
+- **Video page** — drop a video or audio file and get its `.srt` and `.txt`, with live progress and the subtitles appearing while the file is read.
+- **Models page** — build the native engine and download any official tinyasr model with a progress bar; delete models you no longer need.
+- **Settings page** — recognition (model, language, microphone, threads, beam width, low CPU), subtitle segmentation with a live preview, output folder, theme and language. Everything applies instantly and is remembered.
+- **English and فارسی** — the whole interface switches language and flips to a right-to-left layout; dark and light themes.
+- **Web UI** — the original Streamlit app with the same engine, the same subtitle settings and the same output.
+
+| Record | Settings (فارسی) |
+| --- | --- |
+| <img src="assets/screenshots/record-dark-en.png" alt="RySRT record page" width="100%"> | <img src="assets/screenshots/settings-dark-fa.png" alt="RySRT settings page in Persian" width="100%"> |
+
+| Models | Settings (light) |
+| --- | --- |
+| <img src="assets/screenshots/models-dark-en.png" alt="RySRT models page" width="100%"> | <img src="assets/screenshots/settings-light-en.png" alt="RySRT settings page, light theme" width="100%"> |
+
+## Quick start: desktop app
+
+You need **Python 3.10 or later** (3.11 is what this was developed on) and a microphone.
+
+### Windows
+
+```powershell
+cd realtime-telegram-stt
+py -3.11 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m rysrt
+```
+
+Run these commands inside the project folder. Or simply double-click **`run_rysrt.bat`**: it creates `.venv`, installs the requirements and starts the app. The first install downloads Qt for Python (PySide6, a few hundred MB), so it takes a while on a slow connection.
+
+### Linux
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+./run_rysrt.sh          # or: .venv/bin/python -m rysrt
+```
+
+If the window does not open, install Qt's system libraries (for example `sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1` on Debian/Ubuntu) and PortAudio (`libportaudio2`).
+
+### macOS
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m rysrt
+```
+
+Grant the terminal (or the app) permission to use the microphone in **System Settings → Privacy & Security → Microphone**.
+
+### Standalone executable (no Python needed)
+
+```powershell
+.venv\Scripts\python -m pip install pyinstaller
+.venv\Scripts\python -m PyInstaller rysrt.spec
+dist\RySRT.exe
+```
+
+The result is one file (`RySRT.exe` on Windows, about 135 MB because it contains Qt and ffmpeg; `RySRT` on Linux/macOS) that you can copy anywhere. It takes a few seconds to start while it unpacks. Models, the native engine and subtitles are stored in a `tinyasr_data` folder next to the executable, so they are not inside the file. **The engine is built on the machine that runs the app** — see below.
+
+## First launch: one-time setup
+
+RySRT needs two things before it can transcribe anything. Both are done on the **Models** page.
+
+1. **Build the native engine.** This downloads the [tinyasr source](https://github.com/dkaraush/tinyasr), switches its library target to `cdylib` and runs `cargo build --release --features c-api`. It needs:
+   - **Git**
+   - **Rust** (install from <https://rustup.rs/>)
+   - a **C linker** — on Windows, the *Desktop development with C++* workload of Visual Studio Community or the [C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+
+   It takes several minutes the first time. The result is `tinyasr_data/engine-src/target/release/tinyasr.dll` (or `libtinyasr.so` / `libtinyasr.dylib`).
+2. **Download a model.** Pick one from the list; `en-fa` understands Persian and English. Each download also fetches `silero_vad.onnx`, which every model needs. Files go to `tinyasr_data/models/`.
+
+Instead of building, you can place a compatible self-built library at the path shown on the Models page. Check its source and architecture first.
+
+## Using the app
+
+1. Open **Settings** and choose the recognition language, the microphone, CPU threads and the beam width (1 is faster, 4 is more accurate).
+2. Set the subtitle options — they are locked to sensible defaults, so you can skip this.
+3. Go to **Record** and press the record button (or `Ctrl+R`). Speak.
+4. Press the button again to stop. The last words are finalized and written.
+5. **Save transcript (.txt)** and **Save subtitles (.srt)** copy the result wherever you want; **Open folder** shows the SRT that was written during the recording.
+
+Closing the window while recording stops and finalizes the recording first.
+
+If speech recognition cannot keep up, lower the beam width, raise the CPU threads or enable **Low CPU mode**.
+
+## Transcribe a video or audio file
+
+1. Open **Video** and choose a file, or drop it anywhere on that page: MP4, MKV, MOV, WebM, MP3, WAV, M4A, OGG, FLAC and anything else ffmpeg can read.
+2. RySRT extracts the sound, reads the file with the engine's whole-file pass (faster than real time) and shows the subtitles as they come. Model, language, threads, beam width and subtitle settings come from **Settings**.
+3. When it finishes, `<name>.srt` and `<name>.txt` are next to the video. An existing file with that name is never overwritten (`<name>_1.srt` is used instead). **Cancel** keeps the subtitles found up to that point.
+
+<img src="assets/screenshots/video-dark-en.png" alt="RySRT video page" width="100%">
+
+The sound is decoded with ffmpeg. `pip install -r requirements.txt` installs a bundled copy (`imageio-ffmpeg`), so nothing else is needed; an ffmpeg on `PATH` is used as a fallback. The decoded audio of a long file is held in memory (about 1.2 MB per minute).
+
+## Settings
+
+| Group | Setting | Default | Notes |
+| --- | --- | --- | --- |
+| Recognition | Model | `en-fa` | Any model from the catalog. |
+| | Language | Automatic | The available codes are read from the model itself. |
+| | Microphone | System default | Listed by name, so it survives replugging. |
+| | CPU threads | 2 | More threads help if inference lags. |
+| | Final-pass beam width | 4 | `1` is faster, `4` is more accurate. |
+| | Low CPU mode | off | For slow machines. |
+| Subtitles | Minimum / maximum words | 4 / 8 | Minimum must not exceed maximum. |
+| | Maximum duration | 5 s | Span from the first word's start to the last word's end. |
+| | Maximum characters per line | 42 | Text wraps at word boundaries. |
+| | Maximum lines | 2 | A subtitle that would need more lines is split. |
+| | Pause gap | 0.6 s | A pause at least this long is a preferred boundary. |
+| | Save to disk every | 5 s | How often the SRT is rewritten during recording. |
+| Output | Subtitle folder | `subtitles/` next to the app | Each recording gets its own file. |
+| Appearance | Theme | Dark | Dark or light. |
+| | Application language | English | English or فارسی; the layout mirrors for Persian. |
+
+Settings are stored by Qt (`QSettings`): the registry on Windows, `~/Library/Preferences/com.rysrt.plist` on macOS, `~/.config/RySRT/RySRT.conf` on Linux. **Reset to defaults** restores everything except theme and language.
+
+## Subtitles (SRT)
+
+Only words the engine has **committed** go into the transcript and the subtitle file; provisional (dim) words are shown but never saved. If the engine replaces its committed history (`replace`), the subtitles are rebuilt and the file is rewritten.
+
+- Each subtitle starts at the `start` of its first word and ends at the `end` of its last.
+- Ceilings win over preferences: when limits cannot all be met, minimum word count and pause are dropped first, and a word longer than the line limit is never split.
+- Words joined without a space (`join`, e.g. punctuation attached to the previous word) stay together and count as one word. Characters are counted as Unicode code points.
+- The file is named `subtitles_YYYYMMDD_HHMMSS_id.srt`, so recordings never overwrite each other. It is written through a temporary file and an atomic rename; nothing is written before the first subtitle is complete. The first subtitle is saved immediately, then the file is rewritten at the configured interval, on stop, and on error.
+- The last subtitle in the file may still change while recording.
+
+Word times come from the model with 0.01 s resolution; their accuracy is limited by the model, so boundaries can be slightly early or late. Invalid times are replaced predictably: missing or non-numeric times fall back to the previous word's end, negatives become zero, and no subtitle ends before it starts.
+
+## Web UI (Streamlit)
+
+The browser interface is still available and has the same features:
+
+```powershell
+.venv\Scripts\python -m streamlit run tinyasr_streamlit.py --server.address 127.0.0.1
+```
+
+`run.bat` / `./run.sh` do the same and create the environment if needed. Open the address it prints, then **Build native engine**, **Download selected model + VAD**, set **4. Subtitles (SRT)**, and start recording. The server binds to `127.0.0.1`; audio never leaves the machine.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Mic[Microphone] --> PortAudio[sounddevice / PortAudio]
+  PortAudio --> Queue[Bounded audio queue]
+  Queue --> Resample[16 kHz float PCM]
+  Resample --> FFI[Python ctypes]
+  FFI --> Rust[tinyasr Rust library]
+  Models[Local TZF and VAD models] --> Rust
+  Rust --> Events[commit / partial / replace events]
+  Events --> SRT[subtitle_srt.py]
+  SRT --> Disk[Atomic SRT file]
+  Events --> UI[RySRT desktop or Streamlit UI]
+  SRT --> UI
+```
+
+| File | Role |
+| --- | --- |
+| `rysrt/` | Desktop app: `app.py` (window and pages), `theme.py` (style sheets), `i18n.py` (English and Persian strings), `settings.py`, `widgets.py`, `workers.py`. |
+| `tinyasr_streamlit.py` | Streamlit web UI. |
+| `tinyasr_core.py` | Shared core: engine build, model download, the ctypes wrapper and the microphone `Recorder`. |
+| `media_transcribe.py` | Video and audio files: ffmpeg decoding and the whole-file pass, writing `.srt` and `.txt` next to the file. |
+| `subtitle_srt.py` | Subtitle segmentation, SRT formatting, event handling and the atomic incremental store. No UI, audio or engine imports. |
+| `assets/` | Logo, banner, icons and screenshots. `tools/make_assets.py` renders them from SVG. |
+| `tests/` | Unit tests. |
+| `rysrt.spec` | PyInstaller build. |
+
+The compiled library does the recognition and the voice-activity detection; Python owns the microphone stream, the UI and the files, and releases native sessions and models when a recording ends.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| Record button shows "Build the native engine and download a model…" | Finish the two setup steps on the Models page. |
+| Building the engine fails on Windows | Install Git, Rust and the Visual Studio C++ Build Tools, then restart the terminal so `cargo` is on `PATH`. The build log is shown on the Models page. |
+| "Microphone error" | Select another device in Settings, grant the OS permission, check PortAudio drivers. |
+| Slow inference or "cannot keep up" | Lower the beam width, raise CPU threads or enable Low CPU mode. |
+| The SRT is not updated | It is rewritten every few seconds — open the folder with **Open folder**. A file held open by another program is retried automatically. |
+| The standalone executable cannot find the engine | Models and the engine live in `tinyasr_data/` next to the executable, and the engine has to be built for that OS and architecture. |
+| Settings look wrong | **Reset to defaults** on the Settings page. |
+
+## Development
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m unittest discover -s tests
+.venv\Scripts\python -m compileall -q tinyasr_core.py subtitle_srt.py tinyasr_streamlit.py rysrt tools tests
+.venv\Scripts\python -m pip check
+.venv\Scripts\python tools/screenshot.py        # renders every page to PNG for layout review
+.venv\Scripts\python tools/make_assets.py       # re-renders logo, banner and icons from the SVG sources
+```
+
+The tests need no microphone, native engine or model: subtitle timing and segmentation, Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording), and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available).
+
+Model downloads and a source build need internet once; afterwards everything works offline. Upstream publishes no checksums; the engine validates a model when loading it.
+
+## License and credits
+
+[tinyasr and its models are GPL-3.0-or-later](https://github.com/dkaraush/tinyasr/blob/main/LICENSE). [Silero VAD is MIT licensed](https://github.com/snakers4/silero-vad). Qt for Python (PySide6) is LGPLv3. The upstream README documents training data and attribution; review those terms before redistributing models or binaries. No model or binary is included in this repository.
+
+Official references: [tinyasr repository and model list](https://github.com/dkaraush/tinyasr) · [C API header](https://github.com/dkaraush/tinyasr/blob/main/include/tinyasr.h) · [Qt for Python](https://doc.qt.io/qtforpython-6/) · [Streamlit](https://docs.streamlit.io/) · [sounddevice](https://python-sounddevice.readthedocs.io/)
