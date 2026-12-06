@@ -7,6 +7,8 @@ name: Release
 # workflow artifacts.
 # The engine is built on a runner of the same system as the user's machine. The models are never bundled: the user
 # downloads them on the Models page.
+# The Windows executable and installer are code-signed when the WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD
+# secrets exist (tools/code_sign.ps1); without them the step is skipped.
 on:
   push:
     tags: ['v*']
@@ -127,6 +129,15 @@ jobs:
       - name: Build the single-file executable
         run: python -m PyInstaller rysrt.spec --noconfirm
 
+      - name: Code-sign the executable
+        # does nothing until the WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD secrets are added
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: .\tools\code_sign.ps1 dist\RySRT.exe
+
       - name: Start the executable and require a clean exit
         shell: bash
         run: python tools/smoke_exe.py "dist/RySRT${{ matrix.system == 'windows' && '.exe' || '' }}"
@@ -162,12 +173,16 @@ jobs:
       - name: Windows installer (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           choco install innosetup -y --no-progress
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { throw "Inno Setup was not installed" }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=${{ needs.version.outputs.version }}" packaging\installer.iss
           if ($LASTEXITCODE) { throw "ISCC failed with exit code $LASTEXITCODE" }
           Move-Item dist\installer\*.exe out\
+          .\tools\code_sign.ps1 (Get-ChildItem out\*.exe | ForEach-Object FullName)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -195,12 +210,13 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           TAG: ${{ needs.version.outputs.tag }}
+          SIGNED: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
         run: |
           cd out && sha256sum * > ../SHA256SUMS && cd ..
           files=$(ls out | tr '\n' ' ')
           # the newest release tag other than this one
           previous=$(git tag --list 'v*' | grep -vx "$TAG" | sort -V | tail -1)
-          python tools/release_notes.py --version "$VERSION" --tag "$TAG" --previous "$previous" --files $files --out RELEASE_NOTES.md
+          python tools/release_notes.py --version "$VERSION" --tag "$TAG" --previous "$previous" --files $files --out RELEASE_NOTES.md --windows-signed "$SIGNED"
           { echo '```'; cat SHA256SUMS; echo '```'; } >> RELEASE_NOTES.md
           cat RELEASE_NOTES.md
 

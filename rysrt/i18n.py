@@ -44,6 +44,10 @@ STRINGS = {
         'btn_open_folder': 'Open folder',
         'btn_clear': 'Clear',
         'need_setup': 'Build the native engine if Models shows it missing, and download a model, before recording.',
+        'need_extract': 'Extract the downloaded package first, then start RySRT from the extracted folder. See the Models page.',
+        'extract_first': 'This copy is missing its engine because RySRT was started from inside the downloaded zip file. '
+                         'Close RySRT, extract the whole package (right-click the zip file → Extract All), then start RySRT '
+                         'from the extracted folder. Nothing has to be installed.',
         'bad_settings': 'Fix the subtitle settings in Settings first: {errors}',
         'mic_error': 'Microphone error: {error}',
         'no_microphones': 'No microphone was found. Connect one and refresh in Settings.',
@@ -104,6 +108,8 @@ STRINGS = {
         'ui_language': 'Application language',
         'btn_reset': 'Reset to defaults',
         'about': 'RySRT {version} · powered by tinyasr · GPL-3.0-or-later',
+        'btn_project': 'Project on GitHub',
+        'btn_issues': 'Report a problem',
     },
     'fa': {
         'app_tagline': 'زیرنویس زندهٔ آفلاین',
@@ -148,6 +154,10 @@ STRINGS = {
         'btn_open_folder': 'باز کردن پوشه',
         'btn_clear': 'پاک کردن',
         'need_setup': 'اگر در بخش «مدل‌ها» موتور بومی نصب نشده، آن را بسازید؛ و پیش از ضبط یک مدل دانلود کنید.',
+        'need_extract': 'ابتدا بستهٔ دانلودشده را استخراج کنید و RySRT را از پوشهٔ استخراج‌شده اجرا کنید. توضیح در صفحهٔ «مدل‌ها».',
+        'extract_first': 'این نسخه موتور را ندارد چون RySRT از داخل فایل zip دانلودشده اجرا شده است. RySRT را ببندید، '
+                         'کل بسته را استخراج کنید (روی فایل zip کلیک راست → Extract All) و RySRT را از پوشهٔ استخراج‌شده اجرا کنید. '
+                         'چیزی لازم نیست نصب شود.',
         'bad_settings': 'ابتدا تنظیمات زیرنویس را در بخش «تنظیمات» درست کنید: {errors}',
         'mic_error': 'خطای میکروفون: {error}',
         'no_microphones': 'میکروفونی پیدا نشد. یکی وصل کنید و در «تنظیمات» به‌روزرسانی کنید.',
@@ -208,6 +218,8 @@ STRINGS = {
         'ui_language': 'زبان برنامه',
         'btn_reset': 'بازنشانی به پیش‌فرض',
         'about': 'RySRT {version} · ساخته‌شده با tinyasr · GPL-3.0-or-later',
+        'btn_project': 'پروژه در GitHub',
+        'btn_issues': 'گزارش مشکل',
     },
 }
 

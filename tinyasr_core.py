@@ -11,6 +11,7 @@ import queue
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from math import gcd
@@ -24,10 +25,84 @@ from scipy.signal import resample_poly
 from subtitle_srt import TranscriptState, words_text
 
 # A PyInstaller build unpacks into a temporary folder: models, the engine and subtitles belong next to the executable.
-BASE_DIR = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
-ROOT = BASE_DIR / 'tinyasr_data'
+FROZEN = bool(getattr(sys, 'frozen', False))
+BASE_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
+
+
+def writable(folder):
+    """True when a file can be created in `folder`."""
+    try:
+        with tempfile.NamedTemporaryFile(dir=folder):
+            pass
+    except OSError:
+        return False
+    return True
+
+
+def same_folder(path, folder):
+    """True when `path` is `folder` or inside it; the Windows temp folder may be given in its short form."""
+    def full(p):
+        p = os.path.abspath(p)
+        if os.name != 'nt':
+            return os.path.normcase(p)
+        # Windows only names a path that exists in full: expand the nearest existing folder and append the rest
+        head, tail = p, []
+        while not os.path.exists(head):
+            head, part = os.path.split(head)
+            tail.append(part)
+        buffer = C.create_unicode_buffer(32768)
+        C.windll.kernel32.GetLongPathNameW(head, buffer, len(buffer))
+        return os.path.normcase(os.path.join(buffer.value or head, *reversed(tail)))
+    # a different drive can never hold `path`: also saves Windows from asking an empty drive whether it exists
+    drives = [os.path.splitdrive(os.path.abspath(p))[0] for p in (path, folder)]
+    if len(set(os.path.normcase(d) for d in drives)) > 1:
+        return False
+    try:
+        return os.path.commonpath([full(path), full(folder)]) == full(folder)
+    except ValueError:  # different drives
+        return False
+
+
+def user_data_dir():
+    """The per-user data folder, used when the executable's own folder cannot be written to."""
+    system = platform.system()
+    if system == 'Windows':
+        base = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local')
+    elif system == 'Darwin':
+        base = Path.home() / 'Library' / 'Application Support'
+    else:
+        base = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share')
+    return base / 'RySRT' / 'tinyasr_data'
+
+
+def data_root():
+    """Where models, the engine and subtitles are kept: next to the executable, so a portable copy stays complete.
+    Program Files, a read-only disk: a folder that cannot be written to gives way to the per-user data folder."""
+    if not FROZEN or writable(BASE_DIR):
+        return BASE_DIR / 'tinyasr_data'
+    return user_data_dir()
+
+
+ROOT = data_root()
 MODELS = ROOT / 'models'
 SRC = ROOT / 'engine-src'
+LIBNAME = {'Windows': 'tinyasr.dll', 'Darwin': 'libtinyasr.dylib'}.get(platform.system(), 'libtinyasr.so')
+
+
+def engine_lib(root=None):
+    """The engine shipped next to the executable is used even when the data folder had to move elsewhere."""
+    bundled = BASE_DIR / 'tinyasr_data' / 'engine-src' / 'target' / 'release' / LIBNAME
+    return bundled if bundled.is_file() else (root or ROOT) / 'engine-src' / 'target' / 'release' / LIBNAME
+
+
+def inside_zip(exe_dir):
+    """The package was opened from inside the zip file instead of being extracted: Windows then runs the bare
+    executable from the temp folder, without the engine folder, and deletes it afterwards."""
+    return FROZEN and not engine_lib().is_file() and same_folder(exe_dir, tempfile.gettempdir())
+
+
+LIB = engine_lib()
+PACKAGED_COPY = inside_zip(BASE_DIR)
 REPO = 'https://github.com/dkaraush/tinyasr.git'
 BASE = 'https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/'
 CATALOG = {
@@ -42,13 +117,12 @@ CATALOG = {
     'pl-cs-sk': ('Polish / Czech / Slovak', 30.3),
     'bg-sr-hr-bs-sl-mk': ('Bulgarian / Serbian / Croatian / Bosnian / Slovenian / Macedonian', 35.1),
 }
-LIBNAME = {'Windows': 'tinyasr.dll', 'Darwin': 'libtinyasr.dylib'}.get(platform.system(), 'libtinyasr.so')
-LIB = SRC / 'target' / 'release' / LIBNAME
 RATE = 16000
 
 
 def build_engine():
     ROOT.mkdir(parents=True, exist_ok=True)
+    built = SRC / 'target' / 'release' / LIBNAME
     cargo = shutil.which('cargo') or str(Path.home() / '.cargo' / 'bin' / ('cargo.exe' if os.name == 'nt' else 'cargo'))
     if not Path(cargo).exists():
         raise RuntimeError('Install Rust from https://rustup.rs/ and restart the terminal.')
@@ -65,8 +139,11 @@ def build_engine():
     if updated != source:
         manifest.write_text(updated, encoding='utf-8')
     result = subprocess.run([cargo, 'build', '--release', '--features', 'c-api', '--target-dir', str(SRC / 'target')], cwd=SRC, capture_output=True, text=True)
-    if result.returncode or not LIB.is_file():
+    if result.returncode or not built.is_file():
         raise RuntimeError(result.stdout + '\n' + result.stderr)
+    if built != LIB:  # the data folder moved: put the engine where it is loaded from
+        LIB.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(built, LIB)
     return result.stderr
 
 

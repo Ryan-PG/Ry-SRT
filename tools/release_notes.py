@@ -33,7 +33,10 @@ def main():
     parser.add_argument('--tag', default='')
     parser.add_argument('--files', nargs='*', default=[])
     parser.add_argument('--out', required=True)
+    parser.add_argument('--windows-signed', default='false', choices=('true', 'false'),
+                        help='true when the workflow signed the Windows files: a certificate secret is configured')
     args = parser.parse_args()
+    signed = args.windows_signed == 'true'
 
     lines = changes(args.previous)
     since = f'since {args.previous}' if args.previous else 'since the first commit'
@@ -43,11 +46,13 @@ def main():
              '## Read this before the first run', '',
              'Nothing has to be installed or compiled: the **speech engine is in the package**, built for your '
              'system. **The models are not**: about 30 MB each, downloaded on the **Models** page.', '',
-             '1. Unzip the package and start `RySRT.exe` (on Linux and macOS, `RySRT`).',
+             '1. **Extract the whole package first** (on Windows: right-click the zip → **Extract All**), then start '
+             '`RySRT.exe` from the extracted folder (on Linux and macOS, `RySRT`). Starting it from inside the zip '
+             'gives an incomplete copy: RySRT then says so on the Models page.',
              '2. Open the **Models** page and **download a model**. `en-fa` understands Persian and English; every '
              'download also fetches `silero_vad.onnx`.', '',
-             'Models are stored in `tinyasr_data/` next to the executable, so keep the program folder writable or '
-             'copy the program somewhere it is.', '']
+             'Models are stored next to the program when its folder can be written to (a portable copy keeps them), '
+             'otherwise in the RySRT data folder of your user account; the Models page shows the path.', '']
     if any(name.endswith(('-macos-arm64-portable.zip', '-macos-x64-portable.zip')) for name in args.files):
         notes += ['### macOS', '',
                   'The app is **not signed with an Apple Developer certificate**, so Gatekeeper blocks it at '
@@ -57,9 +62,14 @@ def main():
                   'Right-click → **Open** also works. Grant the app microphone access in '
                   '**System Settings → Privacy & Security → Microphone**.', '']
     if any(name.endswith(('-windows-x64-portable.zip', '-windows-x64.exe')) for name in args.files):
-        notes += ['### Windows', '',
-                  'The executable and the installer are **not code-signed**, so SmartScreen shows "Windows '
-                  'protected your PC". Click **More info → Run anyway**.', '']
+        notes += ['### Windows', '']
+        if not signed:
+            notes += ['The executable and the installer are **not code-signed**, so SmartScreen shows "Windows '
+                      'protected your PC". Click **More info → Run anyway**.', '']
+        else:
+            notes += ['The executable and the installer are code-signed. SmartScreen may still show "Windows '
+                      'protected your PC" until the certificate has been known for a while: click **More info → '
+                      'Run anyway**.', '']
     notes += ['### Linux', '',
               'The program needs Qt\'s system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 '
               'libfontconfig1 libportaudio2` on Debian/Ubuntu. Make it executable with `chmod +x RySRT`.', '',

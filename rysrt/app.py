@@ -25,7 +25,8 @@ from .workers import Worker
 from .video import VideoPageMixin
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
-PROJECT = core.ROOT.parent
+PROJECT = core.BASE_DIR
+PROJECT_URL = 'https://github.com/Ryan-PG/Ry-SRT'
 PAGES = ('record', 'models', 'video', 'settings')
 STATE_STYLE = {'Loading model': ('state_loading', 'busy'), 'Listening': ('state_listening', 'live'),
                'Finalizing': ('state_finalizing', 'busy'), 'Stopped': ('state_stopped', 'ok'), 'Error': ('state_error', 'error')}
@@ -54,7 +55,8 @@ class MainWindow(VideoPageMixin, QMainWindow):
         self.settings = settings
         self.language = settings.get('ui/language') if settings.get('ui/language') in ('en', 'fa') else 'en'
         self.theme_name = settings.get('ui/theme') if settings.get('ui/theme') in ('dark', 'light') else 'dark'
-        self.page_index = 0
+        # a package opened from inside the zip opens on Models, where it says why nothing works yet
+        self.page_index = 1 if core.PACKAGED_COPY else 0
         self.rec = None
         self.workers = []
         self.lang_codes = {}
@@ -190,6 +192,16 @@ class MainWindow(VideoPageMixin, QMainWindow):
         about.setObjectName('muted')
         about.setWordWrap(True)
         side.addWidget(about)
+        side.addSpacing(10)
+        # the project: source code, other releases, problem reports
+        for text, url in ((self.t('btn_project'), PROJECT_URL), (self.t('btn_issues'), PROJECT_URL + '/issues')):
+            link = QPushButton('  ' + text)
+            link.setObjectName('link')
+            link.setIcon(self.icon('github'))
+            link.setIconSize(QSize(18, 18))
+            link.setCursor(Qt.CursorShape.PointingHandCursor)
+            link.clicked.connect(lambda _=False, u=url: QDesktopServices.openUrl(QUrl(u)))
+            side.addWidget(link)
 
         self.stack = QStackedWidget()
         for builder in (self.record_page, self.models_page, self.video_page, self.settings_page):
@@ -356,7 +368,7 @@ class MainWindow(VideoPageMixin, QMainWindow):
         if errors:
             return self.settings_banner()
         if not core.LIB.is_file() or not self.model_ready():
-            return self.t('need_setup')
+            return self.t('need_extract' if core.PACKAGED_COPY else 'need_setup')
         return None
 
     def settings_banner(self):
@@ -555,6 +567,16 @@ class MainWindow(VideoPageMixin, QMainWindow):
         hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         engine.box.addWidget(hint)
         layout.addWidget(engine)
+        # Started from inside the zip: compiling needs Rust, so say what to do instead of offering it
+        if core.PACKAGED_COPY:
+            w['build_btn'].setVisible(False)
+            hint.setVisible(False)
+            notice = QLabel(self.t('extract_first'))
+            notice.setObjectName('error')
+            notice.setWordWrap(True)
+            notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            w['extract_notice'] = notice
+            engine.box.addWidget(notice)
 
         w['job'] = Card(spacing=8)
         job_row = QHBoxLayout()
@@ -635,7 +657,9 @@ class MainWindow(VideoPageMixin, QMainWindow):
             button = QPushButton(self.t('btn_delete' if installed else 'btn_download'))
             button.setObjectName('danger' if installed else 'primary')
             button.clicked.connect(lambda _=False, n=name, i=installed: self.delete_model(n) if i else self.download_model(n))
-            button.setEnabled(not self.job)
+            # a model downloaded into the temp copy of the executable is deleted with it
+            button.setEnabled(not self.job and not (core.PACKAGED_COPY and not installed))
+            button.setProperty('locked', core.PACKAGED_COPY and not installed)
             self.model_buttons.append(button)
             box.addWidget(button)
             rows.addWidget(row)
@@ -694,7 +718,7 @@ class MainWindow(VideoPageMixin, QMainWindow):
         w, job, running = self.w, self.job, bool(self.job)
         w['build_btn'].setEnabled(not running)
         for button in self.model_buttons:
-            button.setEnabled(not running)
+            button.setEnabled(not running and not button.property('locked'))
         if not job:
             job = self.last_job
         w['job'].setVisible(bool(job))
@@ -932,6 +956,12 @@ def main():
     if 'Segoe UI' in QFontDatabase.families():
         app.setFont(QFont('Segoe UI', 10))
     app.setWindowIcon(QIcon(str(ASSETS / 'logo.png')))
+    if len(sys.argv) > 2 and sys.argv[1] == '--paths':
+        # RySRT --paths <file>: write where this copy keeps the engine, models and subtitles, for problem reports
+        Path(sys.argv[2]).write_text('\n'.join(f'{key}: {value}' for key, value in (
+            ('version', __version__), ('frozen', core.FROZEN), ('data folder', core.ROOT), ('engine', core.LIB),
+            ('engine found', core.LIB.is_file()), ('started from inside the zip', core.PACKAGED_COPY))) + '\n', encoding='utf-8')
+        return
     settings = Settings()
     if settings.backend.value('ui/language') is None and QLocale.system().language() == QLocale.Language.Persian:
         settings.set('ui/language', 'fa')

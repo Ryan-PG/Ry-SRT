@@ -65,6 +65,9 @@ QPushButton#nav { text-align: left; padding: 10px 14px; border-radius: 12px; bac
                   color: $muted; font-size: 15px; font-weight: 600; }
 QPushButton#nav:hover { background: $surface2; color: $text; }
 QPushButton#nav:checked { background: $accent_soft; color: $accent_text; }
+QPushButton#link { text-align: left; padding: 6px 14px; border-radius: 12px; background: transparent; border: none;
+                   color: $muted; font-size: 13px; }
+QPushButton#link:hover { background: $surface2; color: $text; }
 
 QLineEdit, QPlainTextEdit, QTextBrowser, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
     background: $surface; border: 1px solid $border; border-radius: 10px; padding: 7px 10px;

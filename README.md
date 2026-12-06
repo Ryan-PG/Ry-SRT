@@ -11,7 +11,7 @@
 <img src="https://img.shields.io/badge/UI-PySide6%20%C2%B7%20Streamlit-7C5CFF" alt="PySide6 and Streamlit">
 <img src="https://img.shields.io/badge/engine-native%20Rust-orange" alt="Native Rust engine">
 <img src="https://img.shields.io/badge/license-tinyasr%20GPL--3.0--or--later-green" alt="GPL-3.0-or-later">
-<img src="https://img.shields.io/badge/tests-59%20passing-brightgreen" alt="59 unit tests">
+<img src="https://img.shields.io/badge/tests-74%20passing-brightgreen" alt="74 unit tests">
 </p>
 
 **English | [فارسی](README.fa.md)**
@@ -24,7 +24,8 @@ RySRT listens to your microphone, transcribes it **live on your own machine** an
 - **Record page** — live transcript (bright text is final, dim text is provisional), live subtitle list, input-level meter, elapsed time and inference speed, one big record/stop button (`Ctrl+R`).
 - **Subtitles while you speak** — the SRT file is written to disk during the recording, atomically and at a configurable interval, and finalized when you stop or if something fails.
 - **Video page** — drop a video or audio file and get its `.srt` and `.txt`, with live progress and the subtitles appearing while the file is read, far faster than real time.
-- **Models page** — build the native engine and download any official tinyasr model with a progress bar; delete models you no longer need.
+- **Models page** — download any official tinyasr model with a progress bar; delete models you no longer need. From a release the engine is already there; from source, build it here too.
+- **Project links** — *Project on GitHub* and *Report a problem* in the side panel open the repository and its issue list in the browser.
 - **Settings page** — recognition (model, language, microphone, threads, beam width, low CPU), subtitle segmentation with a live preview, output folder, theme and language. Everything applies instantly and is remembered.
 - **English and فارسی** — the whole interface switches language and flips to a right-to-left layout; dark and light themes.
 - **Web UI** — the original Streamlit app with the same engine, the same subtitle settings and the same output.
@@ -88,7 +89,7 @@ Every [GitHub Release](https://github.com/Ryan-PG/Ry-SRT/releases) is built by G
 
 | File | What it is |
 | --- | --- |
-| `RySRT-<version>-windows-x64-portable.zip` | **Portable**: `RySRT.exe` and the engine, nothing to install. Unzip it wherever you like and double-click `RySRT.exe`. |
+| `RySRT-<version>-windows-x64-portable.zip` | **Portable**: `RySRT.exe` and the engine, nothing to install. Extract the whole zip (**Extract All**) wherever you like and double-click `RySRT.exe` in the extracted folder. |
 | `RySRT-Setup-<version>-windows-x64.exe` | A Windows installer (Inno Setup): the program and the engine, a Start-menu entry, optional desktop shortcut, uninstall entry. Per-user, so it needs no administrator rights. |
 | `RySRT-<version>-linux-x64-portable.tar.gz` | **Portable** for Linux: `tar -xzf` it, then `chmod +x RySRT`. |
 | `RySRT-<version>-macos-arm64-portable.zip` / `-macos-x64-portable.zip` | **Portable** for Apple silicon or Intel Macs: unzip it and run `RySRT`. |
@@ -97,7 +98,9 @@ Every [GitHub Release](https://github.com/Ryan-PG/Ry-SRT/releases) is built by G
 
 The portable packages and the installer need no installation and nothing else set up: **the speech engine is included**, built for the same system. **The models are not included** — after unzipping or installing, do the one step in [First launch](#first-launch-one-time-setup): download a model on the **Models** page.
 
-- **Windows**: the files are not code-signed, so SmartScreen shows *Windows protected your PC*. Click **More info → Run anyway**.
+On Windows, do not start `RySRT.exe` from inside the zip: that gives an incomplete copy. RySRT notices, opens on the Models page and says what to do; extract the package and start it from the extracted folder. Models are kept next to the program when its folder can be written to (a portable copy stays complete); if it cannot be written to, they go to `%LOCALAPPDATA%\RySRT` (`~/Library/Application Support/RySRT` on macOS, `~/.local/share/RySRT` on Linux). The Models page shows the path in use.
+
+- **Windows**: without a signing certificate the files are not code-signed, so SmartScreen shows *Windows protected your PC*. Click **More info → Run anyway**.
 - **macOS**: the app is not signed with an Apple Developer certificate, so Gatekeeper blocks it at first. Run `xattr -dr com.apple.quarantine /path/to/unzipped/folder` once, or right-click it and choose **Open**. Then grant it microphone access.
 - **Linux**: the executable needs Qt's system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2` on Debian/Ubuntu.
 
@@ -111,6 +114,8 @@ rysrt            # the desktop app
 The wheel installs the desktop app as the `rysrt` command and its modules (`tinyasr_streamlit` is the web UI module). The package is not on PyPI: install it from the release file, or from a checkout with `python -m pip install .`.
 
 To publish a new release, set `__version__` in `rysrt/__init__.py`, push a tag with the same number (`v1.2.3`) and the [Release workflow](.github/workflows/release.yml) runs the tests, builds everything above and attaches it to the release. The tag must match `__version__`, otherwise the run stops.
+
+The Windows executable and the installer are code-signed when the repository secrets `WINDOWS_CERTIFICATE` (the `.pfx` or `.p12` file, Base64-encoded) and `WINDOWS_CERTIFICATE_PASSWORD` exist; without them the signing step ([tools/code_sign.ps1](tools/code_sign.ps1)) is skipped and the release notes say the files are unsigned.
 
 ## First launch: one-time setup
 
@@ -224,7 +229,7 @@ flowchart LR
 | `.github/workflows/` | `ci.yml` runs the tests on every push and pull request; `release.yml` builds the release files. |
 | `assets/` | Logo, banner, icons and screenshots. `tools/make_assets.py` renders them from SVG. |
 | `tools/` | `make_assets.py` (images), `screenshot.py` (page screenshots), `smoke_exe.py` (starts the frozen executable in CI), `release_notes.py` (writes the release notes). |
-| `tests/` | The 59 unit tests. |
+| `tests/` | The 74 unit tests. |
 | `rysrt.spec` | PyInstaller build. |
 
 The compiled library does the recognition and the voice-activity detection; Python owns the microphone stream, the UI and the files, and releases native sessions and models when a recording ends.
@@ -233,7 +238,8 @@ The compiled library does the recognition and the voice-activity detection; Pyth
 
 | Problem | What to do |
 | --- | --- |
-| Record button shows "Build the native engine and download a model…" | Finish the two setup steps on the Models page. |
+| Record button shows "Build the native engine…" | Download a model, and build the engine if the Models page shows it missing. From a release the engine is included. |
+| Models page says the copy was started from inside the zip file | Close RySRT, right-click the downloaded zip → **Extract All**, and start RySRT from the extracted folder. |
 | Building the engine fails on Windows | Install Git, Rust and the Visual Studio C++ Build Tools, then restart the terminal so `cargo` is on `PATH`. The build log is shown on the Models page. |
 | "Microphone error" | Select another device in Settings, grant the OS permission, check PortAudio drivers. |
 | Slow inference or "cannot keep up" | Lower the beam width, raise CPU threads or enable Low CPU mode. |
@@ -253,7 +259,7 @@ The compiled library does the recognition and the voice-activity detection; Pyth
 .venv\Scripts\python -m pip wheel . --no-deps --wheel-dir dist   # builds the wheel
 ```
 
-The same checks run on GitHub Actions for every push and pull request, on Windows, Linux and macOS ([Build check](.github/workflows/ci.yml)). The tests need no microphone, native engine or model, so CI never builds the engine: **59 tests** cover subtitle timing and segmentation (including the two-line balance), Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording, the `--smoke-test` exit), the Streamlit page against a fake engine, model and microphone, and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available). The release workflow additionally starts the frozen executable with `RySRT --smoke-test` and requires it to exit with code 0.
+The same checks run on GitHub Actions for every push and pull request, on Windows, Linux and macOS ([Build check](.github/workflows/ci.yml)). The tests need no microphone, native engine or model, so CI never builds the engine: **74 tests** cover subtitle timing and segmentation (including the two-line balance), Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording, the `--smoke-test` exit), the Streamlit page against a fake engine, model and microphone, and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available). The release workflow additionally starts the frozen executable with `RySRT --smoke-test` and requires it to exit with code 0.
 
 Model downloads and a source build need internet once; afterwards everything works offline. Upstream publishes no checksums; the engine validates a model when loading it.
 

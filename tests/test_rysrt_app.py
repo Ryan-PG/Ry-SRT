@@ -18,7 +18,7 @@ for path in (TESTS, str(Path(TESTS).parent)):
 import sounddevice as sd  # noqa: E402
 from PySide6.QtCore import QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton  # noqa: E402
 
 import tinyasr_core as core  # noqa: E402
 import rysrt.app as app_module  # noqa: E402
@@ -118,6 +118,36 @@ class DesktopAppTests(unittest.TestCase):
         self.window.toggle_recording()
         self.assertIsNone(self.window.rec)
         self.assertIn('Build the native engine', self.window.w['banner'].text())
+
+    def test_package_opened_from_inside_the_zip(self):
+        """No engine and started from the temp folder: say how to fix it, and offer neither compiling nor downloads."""
+        core.LIB.unlink()
+        with unittest.mock.patch.object(core, 'PACKAGED_COPY', True):
+            window = MainWindow(self.settings)
+            try:
+                self.assertEqual(window.stack.currentIndex(), 1)
+                self.assertTrue(window.w['build_btn'].isHidden())
+                self.assertIn('Extract All', window.w['extract_notice'].text())
+                downloads = [b for b in window.model_buttons if b.text() == 'Download']
+                self.assertTrue(downloads and not any(b.isEnabled() for b in downloads))
+                window.toggle_recording()
+                self.assertIsNone(window.rec)
+                self.assertIn('Extract the downloaded package', window.w['banner'].text())
+                window.set_language('fa')
+                self.assertIn('Extract All', window.w['extract_notice'].text())
+            finally:
+                window.close()
+
+    def test_project_links_open_the_browser(self):
+        links = self.window.centralWidget().findChildren(QPushButton, 'link')
+        self.assertEqual([b.text().strip() for b in links], ['Project on GitHub', 'Report a problem'])
+        opened = []
+        with unittest.mock.patch.object(app_module.QDesktopServices, 'openUrl', side_effect=opened.append):
+            for link in links:
+                link.click()
+        self.assertEqual([url.url() for url in opened], ['https://github.com/Ryan-PG/Ry-SRT', 'https://github.com/Ryan-PG/Ry-SRT/issues'])
+        self.window.set_language('fa')
+        self.assertEqual([b.text().strip() for b in self.window.centralWidget().findChildren(QPushButton, 'link')], ['پروژه در GitHub', 'گزارش مشکل'])
 
     def test_record_stop_and_save(self):
         window = self.window
