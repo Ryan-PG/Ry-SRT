@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rysrt"
+dynamic = ["version"]
+description = "RySRT: real-time offline subtitles and transcripts from your microphone, powered by tinyasr"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "streamlit>=1.37",
+    "numpy",
+    "sounddevice",
+    "requests",
+    "scipy",
+    "PySide6>=6.6",
+    "imageio-ffmpeg",
+]
+
+[project.optional-dependencies]
+# everything needed to run the tests and to build the standalone executable
+dev = ["pyinstaller"]
+
+[project.scripts]
+rysrt = "rysrt.app:main"
+
+[tool.setuptools]
+# the modules the desktop app and the web UI import from the project root, and the images they load at run time
+py-modules = ["tinyasr_core", "subtitle_srt", "media_transcribe", "tinyasr_streamlit"]
+
+[tool.setuptools.packages.find]
+include = ["rysrt*"]
+
+[tool.setuptools.data-files]
+"assets/icons" = ["assets/icons/*.png"]
+"assets" = ["assets/logo.png"]
+
+[tool.setuptools.dynamic]
+version = { attr = "rysrt.__version__" }

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -15,7 +16,7 @@ for path in (TESTS, str(Path(TESTS).parent)):
         sys.path.insert(0, path)
 
 import sounddevice as sd  # noqa: E402
-from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtCore import QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
 
@@ -188,6 +189,35 @@ class DesktopAppTests(unittest.TestCase):
         self.assertEqual(self.settings.subtitle_settings().max_chars, 42)
         self.assertFalse(self.settings.get('recognition/low_cpu'))
         self.assertEqual(self.settings.get('ui/language'), 'en')
+
+
+class SmokeFlagTests(unittest.TestCase):
+    def test_smoke_test_flag_builds_the_window_and_quits(self):
+        app = QApplication.instance() or QApplication([])
+        stylesheet = app.styleSheet()
+        scheduled = []
+
+        class Reused:
+            """main() calls QApplication(sys.argv) again; a process may only have one, so hand it the existing one."""
+            def __new__(cls, argv):
+                return app
+
+            instance = staticmethod(QApplication.instance)
+
+        with tempfile.TemporaryDirectory() as temp:
+            ini = QSettings(str(Path(temp) / 'smoke.ini'), QSettings.Format.IniFormat)
+            with unittest.mock.patch.object(app_module.sys, 'argv', ['RySRT', '--smoke-test']), \
+                    unittest.mock.patch.object(app_module, 'QApplication', Reused), \
+                    unittest.mock.patch.object(app_module, 'Settings', lambda: Settings(ini)), \
+                    unittest.mock.patch.object(QTimer, 'singleShot', side_effect=lambda ms, slot: scheduled.append((ms, slot))), \
+                    unittest.mock.patch.object(QApplication, 'exec', lambda self: scheduled[-1][1]() or 0):
+                try:
+                    with self.assertRaises(SystemExit) as stop:
+                        app_module.main()
+                finally:
+                    app.setStyleSheet(stylesheet)
+        self.assertEqual(stop.exception.code, 0)
+        self.assertEqual([ms for ms, _ in scheduled], [3000])
 
 
 if __name__ == '__main__':

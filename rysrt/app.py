@@ -937,4 +937,7 @@ def main():
         settings.set('ui/language', 'fa')
     window = MainWindow(settings)
     window.show()
+    if '--smoke-test' in sys.argv:
+        # CI starts the frozen executable with this flag: the window is built, then the app exits with code 0.
+        QTimer.singleShot(3000, app.quit)
     sys.exit(app.exec())

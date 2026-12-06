@@ -1,0 +1,191 @@
+name: Release
+
+# Pushing a tag v<version> (it must equal __version__ in rysrt/__init__.py), or running this by hand.
+# Builds, after running the tests: the wheel, the single-file executable for each desktop system (portable, no
+# install), a Windows installer, SHA256SUMS and the release notes, and publishes them to a GitHub Release.
+# A manual run on a branch publishes nothing and only uploads the files as workflow artifacts.
+# The native engine and the models are never built or bundled here: the engine has to be built on the target machine.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: contents: write
+
+env:
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  version:
+    name: Read the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      tag: ${{ steps.read.outputs.tag }}
+      name: ${{ steps.read.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: read
+        shell: bash
+        run: |
+          version=$(sed -n "s/^__version__ = '\(.*\)'$/\1/p" rysrt/__init__.py)
+          test -n "$version" || { echo "__version__ is missing from rysrt/__init__.py"; exit 1; }
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$tag" != "v$version" ]]; then
+            echo "Tag $tag does not match __version__ = $version in rysrt/__init__.py."; exit 1
+          fi
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || tag=""
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "name=${tag:-manual-$version}" >> "$GITHUB_OUTPUT"
+
+  wheel:
+    name: Wheel
+    runs-on: ubuntu-latest
+    needs: version
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build and check the wheel
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir out
+          python -m venv venv
+          venv/bin/python -m pip install out/*.whl
+          test "$(venv/bin/python -c 'import rysrt; print(rysrt.__version__)')" = "${{ needs.version.outputs.version }}"
+          venv/bin/python -c "import rysrt.app, media_transcribe, subtitle_srt, tinyasr_core"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-wheel
+          path: out/*.whl
+          if-no-files-found: error
+
+  executable:
+    name: ${{ matrix.name }} executable
+    runs-on: ${{ matrix.os }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            system: windows
+          - name: Linux
+            os: ubuntu-latest
+            system: linux
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            system: macos
+          - name: macOS (Intel)
+            os: macos-13
+            system: macos
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install Qt and PortAudio system libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2
+
+      - name: Install dependencies and PyInstaller
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+
+      - name: Build the single-file executable
+        run: python -m PyInstaller rysrt.spec --noconfirm
+
+      - name: Start the executable and require a clean exit
+        shell: bash
+        run: python tools/smoke_exe.py "dist/RySRT${{ matrix.system == 'windows' && '.exe' || '' }}"
+
+      - name: Pack the portable file
+        shell: bash
+        env:
+          SYSTEM: ${{ matrix.system }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          arch=$(python -c "import platform; m = platform.machine().lower(); print({'amd64': 'x64', 'x86_64': 'x64', 'arm64': 'arm64', 'aarch64': 'arm64'}.get(m, m))")
+          name="RySRT-$VERSION-$SYSTEM-$arch"
+          mkdir -p out
+          if [ "$SYSTEM" = windows ]; then
+            powershell -NoProfile -Command "Compress-Archive -Path dist/RySRT.exe -DestinationPath out/$name.zip"
+          elif [ "$SYSTEM" = linux ]; then
+            tar -C dist -czf "out/$name.tar.gz" RySRT
+          else
+            # ditto keeps the executable bit, which a plain zip made by .NET would drop
+            ditto -c -k --keepParent dist/RySRT "out/$name.zip"
+          fi
+          ls -l out
+
+      - name: Windows installer (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { throw "Inno Setup was not installed" }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=${{ needs.version.outputs.version }}" packaging\installer.iss
+          if ($LASTEXITCODE) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Move-Item dist\installer\*.exe out\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-${{ matrix.system }}-${{ matrix.os }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish the GitHub Release
+    runs-on: ubuntu-latest
+    needs: [version, wheel, executable]
+    if: needs.version.outputs.tag != ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: portable-*
+          path: out
+          merge-multiple: true
+
+      - name: Checksums and release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          cd out && sha256sum * > ../SHA256SUMS && cd ..
+          files=$(ls out | tr '\n' ' ')
+          # the newest release tag other than this one
+          previous=$(git tag --list 'v*' | grep -vx "$TAG" | sort -V | tail -1)
+          python tools/release_notes.py --version "$VERSION" --tag "$TAG" --previous "$previous" --files $files --out RELEASE_NOTES.md
+          { echo '```'; cat SHA256SUMS; echo '```'; } >> RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* SHA256SUMS --clobber
+            gh release edit "$TAG" --title "RySRT $VERSION" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$TAG" out/* SHA256SUMS --title "RySRT $VERSION" --notes-file RELEASE_NOTES.md --verify-tag
+          fi
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "\(.name)  \(.size) bytes")'

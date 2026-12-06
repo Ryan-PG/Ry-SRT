@@ -1,0 +1,16 @@
+"""Starts the frozen executable with --smoke-test and requires it to exit with code 0 on its own.
+Usage: python tools/smoke_exe.py <executable> [timeout seconds]"""
+import os
+import platform
+import subprocess
+import sys
+
+exe = os.path.abspath(sys.argv[1])
+timeout = float(sys.argv[2]) if len(sys.argv) > 2 else 90
+env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
+try:
+    code = subprocess.run([exe, '--smoke-test'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout,
+                          start_new_session=platform.system() != 'Windows').returncode
+except subprocess.TimeoutExpired:
+    sys.exit(f'{exe} did not exit within {timeout:.0f} s')
+sys.exit(0) if code == 0 else sys.exit(f'{exe} exited with code {code}')

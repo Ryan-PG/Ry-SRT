@@ -1,0 +1,6 @@
+# Store every text file with LF and let each system check it out its own way, except the shell scripts,
+# which must keep LF: a CRLF shebang stops run.sh from starting on Linux and macOS.
+* text=auto
+*.sh text eol=lf
+*.png binary
+*.ico binary
