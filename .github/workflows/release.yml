@@ -10,7 +10,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-permissions: contents: write
+permissions:
+  contents: write
 
 env:
   QT_QPA_PLATFORM: offscreen
