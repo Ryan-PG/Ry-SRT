@@ -7,11 +7,20 @@ Upstream: https://github.com/dkaraush/tinyasr (GPL-3.0-or-later).
 import html
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
-import sounddevice as sd
 import streamlit as st
+from streamlit.runtime import exists as streamlit_is_running
+
+if __name__ == '__main__' and not streamlit_is_running():
+    raise SystemExit(subprocess.call([
+        sys.executable, '-m', 'streamlit', 'run', str(Path(__file__).resolve()),
+        '--server.address', '127.0.0.1',
+    ]))
+
+import sounddevice as sd
 
 from subtitle_srt import SrtStore, SubtitleSettings, format_timestamp, validate_settings, words_text
 from tinyasr_core import (BASE, CATALOG, LIB, MODELS, RATE, ROOT, Engine, Recorder, build_engine, fetch_model,
