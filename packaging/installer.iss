@@ -37,7 +37,7 @@ Source: "..\dist\RySRT.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; the path the app loads the engine from (tinyasr_core.LIB)
 Source: "..\dist\tinyasr_data\engine-src\target\release\tinyasr.dll"; DestDir: "{app}\tinyasr_data\engine-src\target\release"; Flags: ignoreversion
 
-Source: "..\dist	inyasr_data\bundled-models\*"; DestDir: "{app}	inyasr_data\bundled-models"; Flags: ignoreversion
+Source: "..\dist\tinyasr_data\bundled-models\*"; DestDir: "{app}\tinyasr_data\bundled-models"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\RySRT"; Filename: "{app}\{#AppExe}"
