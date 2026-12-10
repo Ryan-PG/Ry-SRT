@@ -95,12 +95,6 @@ jobs:
           - name: Linux
             os: ubuntu-22.04
             system: linux
-          - name: macOS (Apple silicon)
-            os: macos-latest
-            system: macos
-          - name: macOS (Intel)
-            os: macos-15-intel
-            system: macos
     steps:
       - uses: actions/checkout@v4
 
@@ -153,24 +147,13 @@ jobs:
           case "$SYSTEM" in
             windows) lib=tinyasr.dll; exe=RySRT.exe; app="$name" ;;
             linux) lib=libtinyasr.so; exe=RySRT; app="$name" ;;
-            macos)
-              lib=libtinyasr.dylib
-              exe=RySRT
-              app="$name/RySRT.app/Contents/MacOS"
-              mkdir -p "$app"
-              python tools/macos_plist.py "$app/../Info.plist" "$VERSION"
-              ;;
           esac
           engine=tinyasr_data/engine-src/target/release
           mkdir -p out "$app/$engine"
           cp "dist/$exe" "$app/"
           cp "dist/$engine/$lib" "$app/$engine/"
           cp -R dist/tinyasr_data/bundled-models "$app/tinyasr_data/"
-          if [ "$SYSTEM" = macos ]; then
-            codesign --force --deep --sign - "$name/RySRT.app"
-            ditto -c -k --keepParent "$name" "out/$name.zip"
-            ditto -x -k "out/$name.zip" extracted
-          elif [ "$SYSTEM" = windows ]; then
+          if [ "$SYSTEM" = windows ]; then
             pwsh -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath 'out/$name.zip'"
             python -m zipfile -e "out/$name.zip" extracted
           else

@@ -1,7 +1,7 @@
 name: Build check
 
-# Every push to main, every pull request and by hand: install the dependencies and run the tests on the three
-# desktop systems. Nothing here builds the native engine or downloads a model: the tests need neither.
+# Every push to main, every pull request and by hand: install the dependencies and run the tests on Windows and
+# Linux. Nothing here builds the native engine or downloads a model: the tests need neither.
 on:
   push:
     branches: [main]
@@ -23,8 +23,6 @@ jobs:
             os: windows-latest
           - name: Linux
             os: ubuntu-latest
-          - name: macOS
-            os: macos-latest
     steps:
       - uses: actions/checkout@v4
 

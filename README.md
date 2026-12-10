@@ -92,7 +92,6 @@ Every [GitHub Release](https://github.com/Ryan-PG/Ry-SRT/releases) is built by G
 | `RySRT-<version>-windows-x64-portable.zip` | **Portable**: `RySRT.exe` and the engine, nothing to install. Extract the whole zip (**Extract All**) wherever you like and double-click `RySRT.exe` in the extracted folder. |
 | `RySRT-Setup-<version>-windows-x64.exe` | A Windows installer (Inno Setup): the program and the engine, a Start-menu entry, optional desktop shortcut, uninstall entry. Per-user, so it needs no administrator rights. |
 | `RySRT-<version>-linux-x64-portable.zip` | Extract and run `RySRT` on a compatible x64 Linux desktop. |
-| `RySRT-<version>-macos-arm64-portable.zip` / `-macos-x64-portable.zip` | **Portable** for Apple silicon or Intel Macs: unzip it and run `RySRT.app`. |
 | `rysrt-<version>-py3-none-any.whl` | The Python package, for people who already have Python 3.10+. |
 | `SHA256SUMS` | Checksums of every file above. |
 
@@ -259,7 +258,7 @@ The compiled library does the recognition and the voice-activity detection; Pyth
 .venv\Scripts\python -m pip wheel . --no-deps --wheel-dir dist   # builds the wheel
 ```
 
-The same checks run on GitHub Actions for every push and pull request, on Windows, Linux and macOS ([Build check](.github/workflows/ci.yml)). The tests need no microphone, native engine or model, so CI never builds the engine: **74 tests** cover subtitle timing and segmentation (including the two-line balance), Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording, the `--smoke-test` exit), the Streamlit page against a fake engine, model and microphone, and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available). The release workflow additionally starts the frozen executable with `RySRT --smoke-test` and requires it to exit with code 0.
+The same checks run on GitHub Actions for every push and pull request, on Windows and Linux ([Build check](.github/workflows/ci.yml)). The tests need no microphone, native engine or model, so CI never builds the engine: **74 tests** cover subtitle timing and segmentation (including the two-line balance), Persian text, joined words, invalid input, rebuilding after a replacement, incremental and atomic saving, the recorder's save-on-stop and save-on-error paths, the Streamlit page, the desktop window (navigation, languages, themes, a full record → stop → save cycle, closing while recording, the `--smoke-test` exit), the Streamlit page against a fake engine, model and microphone, and video transcription (files next to the video, no overwriting, incremental output, cancellation; decoding is tested when ffmpeg is available). The release workflow additionally starts the frozen executable with `RySRT --smoke-test` and requires it to exit with code 0.
 
 Model downloads and a source build need internet once; afterwards everything works offline. Upstream publishes no checksums; the engine validates a model when loading it.
 
