@@ -951,16 +951,26 @@ class MainWindow(VideoPageMixin, QMainWindow):
 
 def main():
     if '--check-bundle' in sys.argv:
-        from media_transcribe import find_ffmpeg
-        import subprocess
+        from media_transcribe import decode_audio, find_ffmpeg
+        import traceback
+        import wave
 
-        ffmpeg = find_ffmpeg()
-        bundle = Path(sys._MEIPASS).resolve()
-        if not ffmpeg or not Path(ffmpeg).resolve().is_relative_to(bundle):
-            raise RuntimeError(f'Expected FFmpeg inside {bundle}, found {ffmpeg!r}.')
-        subprocess.run([ffmpeg, '-version'], check=True, stdout=subprocess.DEVNULL)
-        engine = core.Engine(core.model_path('en-fa.tzf'))
-        engine.close()
+        report = Path(sys.argv[sys.argv.index('--check-bundle') + 1])
+        try:
+            ffmpeg = find_ffmpeg()
+            if not ffmpeg or not Path(ffmpeg).resolve().is_relative_to(Path(sys._MEIPASS).resolve()):
+                raise RuntimeError(f'The packaged FFmpeg binary is missing, found {ffmpeg!r}.')
+            sample = report.with_suffix('.wav')
+            with wave.open(str(sample), 'wb') as sound:
+                sound.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+                sound.writeframes(bytes(32000))
+            if len(decode_audio(sample, ffmpeg)) != 16000:
+                raise RuntimeError('Packaged FFmpeg returned unexpected audio.')
+            engine = core.Engine(core.model_path('en-fa.tzf'))
+            engine.close()
+        except Exception:
+            report.write_text(traceback.format_exc(), encoding='utf-8')
+            sys.exit(1)
         return
     app = QApplication(sys.argv)
     app.setApplicationName('RySRT')

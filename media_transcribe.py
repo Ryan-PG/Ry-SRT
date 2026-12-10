@@ -1,8 +1,9 @@
 """Transcribing a recorded video or audio file: its sound is decoded to 16 kHz mono with ffmpeg, the engine reads the
 whole file in pieces, and the subtitles are written next to the file while it goes. No UI imports."""
+import os
 import shutil
-
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,9 @@ MEDIA_FILTER = 'Video or audio (*.mp4 *.mkv *.mov *.avi *.webm *.m4v *.mpg *.mpe
 
 def find_ffmpeg():
     """ffmpeg bundled with imageio-ffmpeg if installed, else one on PATH, else None."""
+    if getattr(sys, 'frozen', False):
+        binaries = Path(sys._MEIPASS) / 'imageio_ffmpeg' / 'binaries'
+        return next((str(path) for path in binaries.glob('ffmpeg-*') if path.is_file()), None)
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
@@ -31,7 +35,8 @@ def decode_audio(path, ffmpeg):
     """The first audio stream of `path` as 16 kHz mono float samples in [-1, 1]."""
     result = subprocess.run(
         [ffmpeg, '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:a:0', '-vn', '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'],
-        capture_output=True)
+        stdin=subprocess.DEVNULL, capture_output=True,
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
     if result.returncode:
         message = result.stderr.decode('utf-8', errors='replace').strip().splitlines()
         raise RuntimeError(message[-1] if message else f'ffmpeg exited with code {result.returncode}')
