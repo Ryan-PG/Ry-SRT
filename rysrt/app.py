@@ -955,8 +955,9 @@ def main():
         import subprocess
 
         ffmpeg = find_ffmpeg()
-        if not ffmpeg or not Path(ffmpeg).resolve().is_relative_to(Path(sys._MEIPASS)):
-            raise RuntimeError('The packaged FFmpeg binary is missing.')
+        bundle = Path(sys._MEIPASS).resolve()
+        if not ffmpeg or not Path(ffmpeg).resolve().is_relative_to(bundle):
+            raise RuntimeError(f'Expected FFmpeg inside {bundle}, found {ffmpeg!r}.')
         subprocess.run([ffmpeg, '-version'], check=True, stdout=subprocess.DEVNULL)
         engine = core.Engine(core.model_path('en-fa.tzf'))
         engine.close()
