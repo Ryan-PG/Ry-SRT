@@ -1,7 +1,7 @@
 ; Windows installer for the single-file RySRT.exe. Built by .github/workflows/release.yml, or by hand:
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.0 packaging\installer.iss
 ; It copies the portable executable and the native engine, and adds shortcuts and an uninstall entry. Models are
-; not included and are downloaded from the Models page of the app.
+; included for Persian and English. Additional models are available in the app.
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -36,6 +36,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "..\dist\RySRT.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; the path the app loads the engine from (tinyasr_core.LIB)
 Source: "..\dist\tinyasr_data\engine-src\target\release\tinyasr.dll"; DestDir: "{app}\tinyasr_data\engine-src\target\release"; Flags: ignoreversion
+
+Source: "..\dist	inyasr_data\bundled-models\*"; DestDir: "{app}	inyasr_data\bundled-models"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\RySRT"; Filename: "{app}\{#AppExe}"

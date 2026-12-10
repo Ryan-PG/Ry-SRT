@@ -110,10 +110,10 @@ class MainWindow(VideoPageMixin, QMainWindow):
         return {d['name']: i for i, d in enumerate(sd.query_devices()) if d['max_input_channels'] > 0}
 
     def model_path(self, model=None):
-        return core.MODELS / ((model or self.settings.get('recognition/model')) + '.tzf')
+        return core.model_path((model or self.settings.get('recognition/model')) + '.tzf')
 
     def model_ready(self):
-        return core.valid_model(self.model_path()) and core.valid_model(core.MODELS / 'silero_vad.onnx')
+        return core.valid_model(self.model_path()) and core.valid_model(core.model_path('silero_vad.onnx'))
 
     # ---------- structure ----------
     def rebuild(self):
@@ -561,7 +561,9 @@ class MainWindow(VideoPageMixin, QMainWindow):
         w['build_btn'].clicked.connect(self.build_engine)
         head.addWidget(w['build_btn'])
         engine.box.addLayout(head)
-        hint = QLabel(self.t('engine_hint') + '\n' + str(core.LIB))
+        release_engine = core.FROZEN and core.LIB.is_file()
+        w['build_btn'].setVisible(not release_engine)
+        hint = QLabel(str(core.LIB) if release_engine else self.t('engine_hint') + '\n' + str(core.LIB))
         hint.setObjectName('muted')
         hint.setWordWrap(True)
         hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -624,7 +626,7 @@ class MainWindow(VideoPageMixin, QMainWindow):
         self.model_buttons = []
         current = self.settings.get('recognition/model')
         for name, (languages, size) in core.CATALOG.items():
-            path = core.MODELS / (name + '.tzf')
+            path = self.model_path(name)
             installed = core.valid_model(path)
             row = QFrame()
             row.setProperty('row', True)
@@ -658,7 +660,7 @@ class MainWindow(VideoPageMixin, QMainWindow):
             button.setObjectName('danger' if installed else 'primary')
             button.clicked.connect(lambda _=False, n=name, i=installed: self.delete_model(n) if i else self.download_model(n))
             # a model downloaded into the temp copy of the executable is deleted with it
-            button.setEnabled(not self.job and not (core.PACKAGED_COPY and not installed))
+            button.setEnabled(not self.job and path.parent == core.MODELS and not (core.PACKAGED_COPY and not installed))
             button.setProperty('locked', core.PACKAGED_COPY and not installed)
             self.model_buttons.append(button)
             box.addWidget(button)
@@ -948,6 +950,17 @@ class MainWindow(VideoPageMixin, QMainWindow):
 
 
 def main():
+    if '--check-bundle' in sys.argv:
+        from media_transcribe import find_ffmpeg
+        import subprocess
+
+        ffmpeg = find_ffmpeg()
+        if not ffmpeg or not Path(ffmpeg).resolve().is_relative_to(Path(sys._MEIPASS)):
+            raise RuntimeError('The packaged FFmpeg binary is missing.')
+        subprocess.run([ffmpeg, '-version'], check=True, stdout=subprocess.DEVNULL)
+        engine = core.Engine(core.model_path('en-fa.tzf'))
+        engine.close()
+        return
     app = QApplication(sys.argv)
     app.setApplicationName('RySRT')
     app.setOrganizationName('RySRT')

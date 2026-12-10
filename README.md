@@ -91,12 +91,12 @@ Every [GitHub Release](https://github.com/Ryan-PG/Ry-SRT/releases) is built by G
 | --- | --- |
 | `RySRT-<version>-windows-x64-portable.zip` | **Portable**: `RySRT.exe` and the engine, nothing to install. Extract the whole zip (**Extract All**) wherever you like and double-click `RySRT.exe` in the extracted folder. |
 | `RySRT-Setup-<version>-windows-x64.exe` | A Windows installer (Inno Setup): the program and the engine, a Start-menu entry, optional desktop shortcut, uninstall entry. Per-user, so it needs no administrator rights. |
-| `RySRT-<version>-linux-x64-portable.tar.gz` | **Portable** for Linux: `tar -xzf` it, then `chmod +x RySRT`. |
-| `RySRT-<version>-macos-arm64-portable.zip` / `-macos-x64-portable.zip` | **Portable** for Apple silicon or Intel Macs: unzip it and run `RySRT`. |
+| `RySRT-<version>-linux-x64-portable.zip` | Extract and run `RySRT` on a compatible x64 Linux desktop. |
+| `RySRT-<version>-macos-arm64-portable.zip` / `-macos-x64-portable.zip` | **Portable** for Apple silicon or Intel Macs: unzip it and run `RySRT.app`. |
 | `rysrt-<version>-py3-none-any.whl` | The Python package, for people who already have Python 3.10+. |
 | `SHA256SUMS` | Checksums of every file above. |
 
-The portable packages and the installer need no installation and nothing else set up: **the speech engine is included**, built for the same system. **The models are not included** — after unzipping or installing, do the one step in [First launch](#first-launch-one-time-setup): download a model on the **Models** page.
+The portable ZIPs and Windows installer include the engine and Persian/English model. Additional languages are available on the Models page. Source and wheel installations still require building the engine and downloading a model.
 
 On Windows, do not start `RySRT.exe` from inside the zip: that gives an incomplete copy. RySRT notices, opens on the Models page and says what to do; extract the package and start it from the extracted folder. Models are kept next to the program when its folder can be written to (a portable copy stays complete); if it cannot be written to, they go to `%LOCALAPPDATA%\RySRT` (`~/Library/Application Support/RySRT` on macOS, `~/.local/share/RySRT` on Linux). The Models page shows the path in use.
 
@@ -119,7 +119,7 @@ The Windows executable and the installer are code-signed when the repository sec
 
 ## First launch: one-time setup
 
-From a release, the engine is already there: the only step is downloading a model, on the **Models** page. Running from source or from the wheel (or building the executable yourself), the engine has to be built once, also on the **Models** page.
+The portable ZIPs and Windows installer include the engine and Persian/English model. Additional languages are available on the Models page. Source and wheel installations still require building the engine and downloading a model.
 
 1. **Build the native engine** (not needed from a release). This downloads the [tinyasr source](https://github.com/dkaraush/tinyasr), switches its library target to `cdylib` and runs `cargo build --release --features c-api`. It needs:
    - **Git**

@@ -5,8 +5,7 @@ name: Release
 # executable and the native engine, nothing to install), a Windows installer, SHA256SUMS and the release notes, and
 # publishes them to a GitHub Release. A manual run on a branch publishes nothing and only uploads the files as
 # workflow artifacts.
-# The engine is built on a runner of the same system as the user's machine. The models are never bundled: the user
-# downloads them on the Models page.
+# The engine is built on a runner of the same system as the user's machine. Persian and English are available offline in the package.
 # The Windows executable and installer are code-signed when the WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD
 # secrets exist (tools/code_sign.ps1); without them the step is skipped.
 on:
@@ -62,7 +61,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio libxcb-cursor0
           # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
           # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
           pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
@@ -94,7 +93,7 @@ jobs:
             os: windows-latest
             system: windows
           - name: Linux
-            os: ubuntu-latest
+            os: ubuntu-22.04
             system: linux
           - name: macOS (Apple silicon)
             os: macos-latest
@@ -114,7 +113,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio libxcb-cursor0
           # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
           # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
           pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
@@ -138,37 +137,49 @@ jobs:
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: .\tools\code_sign.ps1 dist\RySRT.exe
 
-      - name: Start the executable and require a clean exit
-        shell: bash
-        run: python tools/smoke_exe.py "dist/RySRT${{ matrix.system == 'windows' && '.exe' || '' }}"
-
-      - name: Build the native engine
+      - name: Build the native engine and stage the offline models
         shell: bash
         run: python tools/build_engine.py dist/tinyasr_data
 
-      - name: Pack the portable files
+      - name: Pack and check the portable files
         shell: bash
         env:
           SYSTEM: ${{ matrix.system }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
+          set -euo pipefail
           arch=$(python -c "import platform; m = platform.machine().lower(); print({'amd64': 'x64', 'x86_64': 'x64', 'arm64': 'arm64', 'aarch64': 'arm64'}.get(m, m))")
           name="RySRT-$VERSION-$SYSTEM-$arch-portable"
-          # the engine library alone, in the place the frozen app looks in
-          case "$SYSTEM" in windows) lib=tinyasr.dll ;; linux) lib=libtinyasr.so ;; *) lib=libtinyasr.dylib ;; esac
-          engine=dist/tinyasr_data/engine-src/target/release
-          mkdir -p "out" "$name/tinyasr_data/engine-src/target/release"
-          cp "dist/RySRT$( [ "$SYSTEM" = windows ] && echo .exe )" "$name/"
-          cp "$engine/$lib" "$name/tinyasr_data/engine-src/target/release/"
-          if [ "$SYSTEM" = windows ]; then
-            powershell -NoProfile -Command "Compress-Archive -Path $name/* -DestinationPath out/$name.zip"
-          elif [ "$SYSTEM" = linux ]; then
-            tar -czf "out/$name.tar.gz" "$name"
-          else
-            # ditto keeps the executable bit, which a plain zip made by .NET would drop
+          case "$SYSTEM" in
+            windows) lib=tinyasr.dll; exe=RySRT.exe; app="$name" ;;
+            linux) lib=libtinyasr.so; exe=RySRT; app="$name" ;;
+            macos)
+              lib=libtinyasr.dylib
+              exe=RySRT
+              app="$name/RySRT.app/Contents/MacOS"
+              mkdir -p "$app"
+              python tools/macos_plist.py "$app/../Info.plist" "$VERSION"
+              ;;
+          esac
+          engine=tinyasr_data/engine-src/target/release
+          mkdir -p out "$app/$engine"
+          cp "dist/$exe" "$app/"
+          cp "dist/$engine/$lib" "$app/$engine/"
+          cp -R dist/tinyasr_data/bundled-models "$app/tinyasr_data/"
+          if [ "$SYSTEM" = macos ]; then
+            codesign --force --deep --sign - "$name/RySRT.app"
             ditto -c -k --keepParent "$name" "out/$name.zip"
+            ditto -x -k "out/$name.zip" extracted
+          elif [ "$SYSTEM" = windows ]; then
+            pwsh -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath 'out/$name.zip'"
+            python -m zipfile -e "out/$name.zip" extracted
+          else
+            zip -qr "out/$name.zip" "$name"
+            unzip -q "out/$name.zip" -d extracted
           fi
-          ls -l out
+          python tools/smoke_exe.py "extracted/$app/$exe" 120 --check-bundle
+          python tools/smoke_exe.py "extracted/$app/$exe"
+
 
       - name: Windows installer (Inno Setup)
         if: runner.os == 'Windows'

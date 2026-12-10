@@ -7,9 +7,9 @@ from pathlib import Path
 
 # what each file is, by the part of its name after the version
 WHAT = {'windows-x64-portable.zip': ' — **Portable**: unzip it anywhere and run `RySRT.exe`; the engine is included.',
-        'linux-x64-portable.tar.gz': ' — **Portable**: unpack it anywhere and run `RySRT`; the engine is included.',
-        'macos-arm64-portable.zip': ' — **Portable** for Apple silicon Macs: unzip it anywhere and run `RySRT`.',
-        'macos-x64-portable.zip': ' — **Portable** for Intel Macs: unzip it anywhere and run `RySRT`.',
+        'linux-x64-portable.zip': ' — **Portable**: unpack it anywhere and run `RySRT`; the engine is included.',
+        'macos-arm64-portable.zip': ' — **Portable** for Apple silicon Macs: unzip it and open `RySRT.app`.',
+        'macos-x64-portable.zip': ' — **Portable** for Intel Macs: unzip it and open `RySRT.app`.',
         'exe': ' — the installer: shortcuts and an uninstall entry; the engine is included.',
         'whl': ' — the Python package, for people who already have Python.'}
 
@@ -44,23 +44,12 @@ def main():
              'Real-time, offline subtitles and transcripts: the text appears while you speak, nothing leaves your '
              'computer, and recorded files are transcribed faster than real time.', '',
              '## Read this before the first run', '',
-             'Nothing has to be installed or compiled: the **speech engine is in the package**, built for your '
-             'system. **The models are not**: about 30 MB each, downloaded on the **Models** page.', '',
-             '1. **Extract the whole package first** (on Windows: right-click the zip → **Extract All**), then start '
-             '`RySRT.exe` from the extracted folder (on Linux and macOS, `RySRT`). Starting it from inside the zip '
-             'gives an incomplete copy: RySRT then says so on the Models page.',
-             '2. Open the **Models** page and **download a model**. `en-fa` understands Persian and English; every '
-             'download also fetches `silero_vad.onnx`.', '',
-             'Models are stored next to the program when its folder can be written to (a portable copy keeps them), '
-             'otherwise in the RySRT data folder of your user account; the Models page shows the path.', '']
+             'Extract the entire portable ZIP and open RySRT. The engine, FFmpeg and the Persian/English model '
+             'are included and ready for offline use. The Models page offers optional downloads for other languages.', '']
     if any(name.endswith(('-macos-arm64-portable.zip', '-macos-x64-portable.zip')) for name in args.files):
         notes += ['### macOS', '',
-                  'The app is **not signed with an Apple Developer certificate**, so Gatekeeper blocks it at '
-                  'first. Unzip it, then run this once in Terminal on the unzipped folder (adjust the path); it '
-                  'covers the engine library too:', '', '```sh',
-                  'xattr -dr com.apple.quarantine ~/Downloads/RySRT-*-macos-arm64-portable', '```', '',
-                  'Right-click → **Open** also works. Grant the app microphone access in '
-                  '**System Settings → Privacy & Security → Microphone**.', '']
+                  'Open RySRT.app from the extracted folder. The app is ad-hoc signed. If macOS blocks first launch, '
+                  'allow it in System Settings → Privacy & Security. Grant microphone access for live recording.', '']
     if any(name.endswith(('-windows-x64-portable.zip', '-windows-x64.exe')) for name in args.files):
         notes += ['### Windows', '']
         if not signed:
@@ -71,8 +60,8 @@ def main():
                       'protected your PC" until the certificate has been known for a while: click **More info → '
                       'Run anyway**.', '']
     notes += ['### Linux', '',
-              'The program needs Qt\'s system libraries: `sudo apt install libegl1 libgl1 libxkbcommon0 '
-              'libfontconfig1 libportaudio2` on Debian/Ubuntu. Make it executable with `chmod +x RySRT`.', '',
+              'On an x64 desktop with Ubuntu 22.04 or a compatible newer distribution, extract the ZIP and run '
+              '`RySRT`. Extractors that discard Unix file permissions require `chmod +x RySRT`.', '',
               '## Files', '']
     notes += [f'- `{name}`{WHAT.get(key(name), "")}' for name in args.files]
     notes += ['', '`SHA256SUMS` holds the checksum of every file: `sha256sum -c SHA256SUMS` on Linux, '

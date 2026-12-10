@@ -3,6 +3,7 @@ Usage: python tools/build_engine.py dist/tinyasr_data
 The result is <folder>/engine-src/target/release/<library>, the place the frozen app looks in, so the folder is
 packed next to the executable (.github/workflows/release.yml)."""
 import ctypes
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +20,11 @@ def main():
     core.build_engine()
     # Load it here: a library with a dependency missing on this system would fail on the user's machine instead.
     ctypes.CDLL(str(core.LIB))
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=core.SRC, text=True).strip()
+    core.BASE = f'https://raw.githubusercontent.com/dkaraush/tinyasr/{revision}/models/'
+    core.MODELS = core.ROOT / 'bundled-models'
+    for name in ('en-fa.tzf', 'silero_vad.onnx'):
+        core.fetch_model(name, lambda fraction, message: None)
     print(core.LIB)
 
 

@@ -89,6 +89,13 @@ SRC = ROOT / 'engine-src'
 LIBNAME = {'Windows': 'tinyasr.dll', 'Darwin': 'libtinyasr.dylib'}.get(platform.system(), 'libtinyasr.so')
 
 
+def model_path(name):
+    """Use a downloaded model when available, otherwise use the release copy."""
+    local = MODELS / name
+    bundled = BASE_DIR / 'tinyasr_data' / 'bundled-models' / name
+    return bundled if FROZEN and bundled.is_file() and not valid_model(local) else local
+
+
 def engine_lib(root=None):
     """The engine shipped next to the executable is used even when the data folder had to move elsewhere."""
     bundled = BASE_DIR / 'tinyasr_data' / 'engine-src' / 'target' / 'release' / LIBNAME
@@ -222,7 +229,7 @@ class Engine:
         self.model = None
         self.session = None
         a = C.create_string_buffer(path.read_bytes())
-        v = C.create_string_buffer((MODELS / 'silero_vad.onnx').read_bytes())
+        v = C.create_string_buffer(model_path('silero_vad.onnx').read_bytes())
         err = C.create_string_buffer(1024)
         self.model = self.load_fn(a, len(a)-1, v, len(v)-1, err, len(err))
         if not self.model:
