@@ -14,6 +14,10 @@
 
 **English | [فارسی](README.fa.md)**
 
+## Video walkthrough
+
+[![Watch the RySRT demo and technology overview](https://img.youtube.com/vi/99ebFfxcE_I/hqdefault.jpg)](https://youtu.be/99ebFfxcE_I)
+
 RySRT listens to your microphone, transcribes it **live on your own machine** and turns the result into a subtitled `.srt` file and a `.txt` transcript. **It is real-time**: the text and the subtitle file are produced *while you speak*, not after you stop. **And it is very fast**: the native engine is quicker than real time by a wide margin, so it keeps up with speech and reads a recorded file in a fraction of its length. Nothing is sent to a cloud service. Audio is resampled to 16 kHz and streamed to a native Rust engine ([tinyasr](https://github.com/dkaraush/tinyasr)) through `ctypes`.
 
 ## Features
