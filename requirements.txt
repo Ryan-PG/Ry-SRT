@@ -1,5 +1,6 @@
 streamlit>=1.37
-numpy
+# NumPy 2.4+ official x86 wheels require x86-64-v2 (including SSE4.2).
+numpy<2.4
 sounddevice
 requests
 scipy
