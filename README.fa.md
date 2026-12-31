@@ -1,10 +1,10 @@
-<img src="assets/banner.png" alt="RySRT — زیرنویس زنده و آفلاین برای میکروفون شما، سریع‌تر از زمان واقعی" width="100%">
+<img src="assets/banner.png" alt="RySRT — زیرنویس آفلاین ویدیو و صدا، دیکتیشن سراسری و ترجمه هوشمند" width="100%">
 
 <div dir="rtl">
 
 <h1 align="center"><img src="assets/logo.png" width="36" alt="لوگوی RySRT"> RySRT</h1>
 
-<p align="center"><strong>زیرنویس زنده و آفلاین از میکروفون شما: متن هم‌گام با صحبت کردن ظاهر می‌شود و فایل‌های ضبط‌شده سریع‌تر از زمان واقعی پیاده می‌شوند.</strong><br>بستهٔ دسکتاپ برای ویندوز و لینوکس · اجرای macOS از سورس · به‌همراه رابط وب Streamlit · ساخته‌شده با <a href="https://github.com/dkaraush/tinyasr">tinyasr</a></p>
+<p align="center"><strong>زیرنویس زنده و آفلاین از میکروفون، تبدیل سریع ویدیو و صوت به زیرنویس، تایپ صوتی سراسری در کل ویندوز و ترجمه هوشمند پارت‌بندی‌شده SRT.</strong><br>اپلیکیشن بومی <strong>Rust + Slint</strong> برای ویندوز و لینوکس · ساخته‌شده با موتور <a href="https://github.com/dkaraush/tinyasr">tinyasr</a></p>
 
 </div>
 
@@ -20,302 +20,119 @@
 
 **[English](README.md) | فارسی**
 
-## نسخهٔ بومی جدید (Rust + Slint)
-
-برنامهٔ RySRT اکنون دارای نسخهٔ بومی دسکتاپ و خط فرمان با **Rust + Slint** (`rysrt`) است که مستقیماً از موتور [tinyasr](https://github.com/dkaraush/tinyasr) و مخزن مدل‌های [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (بیش از ۳۸ بستهٔ زبانی آفلاین شامل فارسی و انگلیسی) استفاده می‌کند.
-
-- **امکانات جدید:**
-  - **فرمت‌های خروجی:** انتخاب دقیق بین `SRT`، `TXT` یا هر دو (`SRT + TXT`).
-  - **تبدیل صوت به متن سراسری (Dictation):** کلید میانبر دلخواه با دو حالت **Sticky** و **Hold**، قفل فوکوس روی پنجره مقصد و اجرای پس‌زمینه در **System Tray**.
-  - **پخش و رابط شیشه‌ای:** انیمیشن Drag & Drop، نمایش کاور فایل صوتی همراه با زیرنویس زنده حین پخش و تنظیم شفافیت شیشه‌ای.
-  - **منوی کلیک راست ویندوز:** ثبت خودکار منوی کلیک راست (قابل خاموش/روشن کردن در **Settings → Right-click menu**).
-- **تصاویر برنامه:** [حالت انتخاب‌شده](docs/redesign/screenshots/phase3-selected.png) · [چیدمان فارسی راست‌به‌چپ](docs/redesign/screenshots/phase3-fa-rtl.png) · [پوستهٔ روشن](docs/redesign/screenshots/phase3-light.png) · [کارت فشرده](docs/redesign/screenshots/phase3-compact-card.png)
-- **نمونهٔ خط فرمان (CLI):**
-  ```sh
-  rysrt generate "Iceland.mp4" --language auto --format srt
-  rysrt status --json
-  rysrt models list --json
-  rysrt shell install   # افزودن به منوی راست‌کلیک ویندوز (قابل حذف با: rysrt shell remove)
-  ```
-- **حالت قابل حمل و آفلاین:** تنظیمات و مدل‌های دانلودشده در `%LOCALAPPDATA%\RySRT` (ویندوز) یا `$XDG_DATA_HOME/RySRT` (لینوکس) ذخیره می‌شوند تا با آپدیت نسخهٔ پرتابل، نیازی به دانلود مجدد مدل‌ها نباشد. پس از دانلود مدل، تبدیل گفتار کاملاً آفلاین است.
-- **ساخت از سورس و مستندات:** `cargo test --workspace` · `cargo build --release -p rysrt` · [جدول برابری قابلیت‌ها](docs/redesign/parity.md) · [قرارداد CLI](docs/integrations/rysrt-cli.md) · [اندازه‌گیری‌ها](docs/redesign/measurements.md)
-
 ## ویدیوی معرفی
 
 [![ویدیوی نمایش کارکرد RySRT و فناوری‌های به‌کاررفته](https://img.youtube.com/vi/99ebFfxcE_I/hqdefault.jpg)](https://youtu.be/99ebFfxcE_I)
 
-RySRT به میکروفون شما گوش می‌دهد، صدا را **زنده و روی همان رایانه** به متن تبدیل می‌کند و نتیجه را به یک فایل زیرنویس `.srt` و یک متن `.txt` بدل می‌کند. **تشخیص گفتار real-time است**: متن و فایل زیرنویس *هم‌گام با صحبت کردن* ساخته می‌شوند، نه بعد از توقف. **و سرعت آن بسیار بالاست**: موتور بومی به‌مراتب سریع‌تر از زمان واقعی کار می‌کند، پس از گفتار عقب نمی‌ماند و یک فایل ضبط‌شده را در کسری از طولش می‌خواند. هیچ چیزی به سرویس ابری فرستاده نمی‌شود. صدا به ۱۶ کیلوهرتز تبدیل و از طریق `ctypes` به موتور بومی Rust ([tinyasr](https://github.com/dkaraush/tinyasr)) فرستاده می‌شود.
+برنامهٔ RySRT تشخیص گفتار را **۱۰۰٪ آفلاین و روی سیستم خودتان** با موتور بومی Rust ([tinyasr](https://github.com/dkaraush/tinyasr)) و بسته‌های مدل [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (بیش از ۳۸ زبان از جمله فارسی و انگلیسی) انجام می‌دهد. در زمان تبدیل گفتار یا دیکتیشن هیچ داده‌ای به سرور ارسال نمی‌شود.
 
-## قابلیت‌ها
+## امکانات
 
-- **صفحهٔ ضبط** — متن زنده (متن پررنگ نهایی و متن کم‌رنگ موقت است)، فهرست زندهٔ زیرنویس، نمایشگر سطح صدا، زمان سپری‌شده و سرعت پردازش، و یک دکمهٔ بزرگ ضبط/توقف (`Ctrl+R`).
-- **زیرنویس هم‌گام با صحبت** — فایل SRT حین ضبط روی دیسک نوشته می‌شود؛ به‌شکل اتمی و با فاصلهٔ زمانیِ قابل‌تنظیم، و در توقف یا در صورت بروز خطا نهایی می‌شود.
-- **صفحهٔ ویدیو** — یک ویدیو یا فایل صوتی را بیندازید و `srt.` و `txt.` آن را بگیرید؛ با پیشرفت زنده و نمایش زیرنویس‌ها هم‌گام با خوانده‌شدن فایل، بسیار سریع‌تر از زمان واقعی.
-- **صفحهٔ مدل‌ها** — دانلود هر یک از مدل‌های رسمی tinyasr با نوار پیشرفت؛ و حذف مدل‌های بی‌نیاز. در فایل‌های Release موتور از قبل هست؛ از سورس، موتور هم همین‌جا ساخته می‌شود.
-- **لینک پروژه** — «پروژه در GitHub» و «گزارش مشکل» در ستون کناری، ریپو و فهرست issueهای آن را در مرورگر باز می‌کنند.
-- **صفحهٔ تنظیمات** — تشخیص گفتار (مدل، زبان، میکروفون، رشته‌های پردازنده، پهنای جست‌وجو، حالت کم‌مصرف)، تقسیم‌بندی زیرنویس با پیش‌نمایش زنده، پوشهٔ خروجی، پوسته و زبان. همه‌چیز بلافاصله اعمال و ذخیره می‌شود.
-- **انگلیسی و فارسی** — کل رابط تغییر زبان می‌دهد و برای فارسی به چیدمان راست‌به‌چپ می‌رود؛ پوستهٔ تیره و روشن.
-- **رابط وب** — Streamlit برای ضبط از میکروفون، پیش‌نمایش زیرنویس و دانلود SRT و متن.
+- **تبدیل ویدیو و صوت به زیرنویس:**
+  - پشتیبانی از `MP4`، `MKV`، `MOV`، `WebM`، `MP3`، `WAV`، `M4A`، `OGG`، `FLAC` و هر فرمتی که `ffmpeg` بخواند (همراه با انیمیشن Drag & Drop).
+  - انتخاب دقیق فرمت خروجی: **`SRT`**، **`TXT`** یا هر دو (**`SRT + TXT`**).
+  - پیشرفت زنده، **توقف موقت / ادامه** و **لغو (Cancel)** تمیز بدون نوشتن فایل ناقص روی دیسک.
+  - نمایش کاور فایل صوتی/تصویری با **پخش صدا (`cpal`)** و **نمایش زنده زیرنویس هم‌گام با پخش**.
+- **میکروفون زنده و دیکتیشن سراسری در کل سیستم:**
+  - **صفحه میکروفون زنده:** نمایش متن قابل انتخاب (`TextEdit`)، دکمه **کپی همه**، **ذخیره SRT**، نمایشگر سطح صدا و پشتیبانی از همه فرمت‌های میکروفون (`F32`، `I16`، `U16`، `I32`).
+  - **کلید میانبر دیکتیشن سراسری:** در هر برنامه‌ای کلید میانبر را بزنید (`Sticky` کلیک‌دار یا `Hold` نگه‌داشتن)؛ یک Pill شناور پایین-وسط صفحه متن را زنده نشان می‌دهد و در پایان متن را در **Clipboard** کپی و با `Ctrl+V` در محل نشانگر Paste می‌کند.
+  - **System Tray:** با بستن پنجره اصلی، برنامه در کنار ساعت ویندوز فعال می‌ماند تا شورتکات صدا همیشه آماده باشد.
+- **ترجمه پارت‌بندی‌شده زیرنویس (LLM):**
+  - تنظیم `Base URL`، `API Token`، `Model` و `Target lang` در بخش **تنظیمات** — سازگار با سرویس‌های ابری OpenAI-compatible و مدل‌های آفلاین لوکال مثل Ollama.
+  - انتخاب زبان مقصد در صفحه اصلی؛ پس از پایان تولید زیرنویس، دکمه اصلی به **ترجمه** تبدیل می‌شود (یا می‌توانید مستقیم فایل `.srt` بدهید).
+  - تایم‌استمپ‌ها ۱۰۰٪ حفظ می‌شوند و در صورت خطای `429` / `5xx` / پاسخ خالی `200` تلاش مجدد خودکار انجام می‌شود.
+- **منوی کلیک راست ویندوز (۲ گزینه):**
+  - ثبت خودکار منوی ۲گزینه‌ای برای فایل‌های رسانه: **`Generate subtitles`** (با پنجره شناور پیشرفت `CompactCardWindow` و زبان قابل تنظیم در Settings) و **`Open in RySRT`**.
+- **مدیریت مدل‌ها و مسیر مشترک:**
+  - دانلود بیش از ۳۸ مدل رسمی و `silero_vad.onnx` با نمایش درصد دانلود در همه دراپ‌داون‌ها و امکان وارد کردن فایل `.tzf` دلخواه.
+  - ذخیره مدل‌ها در `%LOCALAPPDATA%\RySRT\models` (ویندوز) یا `$XDG_DATA_HOME/RySRT/models` (لینوکس) تا با آپدیت نسخه پرتابل نیازی به دانلود مجدد نباشد.
+- **رابط کاربری شیشه‌ای و دو زبانه (انگلیسی و فارسی RTL):**
+  - پنجره قابل تغییر اندازه با تنظیم **شفافیت شیشه‌ای**، پوسته‌های **تیره / روشن / سیستم** و فارسی‌سازی کامل با چیدمان راست‌به‌چپ.
 
-| ضبط | تنظیمات (فارسی) |
+| صفحه اصلی | تنظیمات (فارسی) |
 | --- | --- |
-| <img src="assets/screenshots/record-dark-fa.png" alt="صفحهٔ ضبط RySRT" width="100%"> | <img src="assets/screenshots/settings-dark-fa.png" alt="صفحهٔ تنظیمات RySRT به فارسی" width="100%"> |
+| <img src="assets/screenshots/video-dark-fa.png" alt="صفحه اصلی RySRT" width="100%"> | <img src="assets/screenshots/settings-dark-fa.png" alt="تنظیمات RySRT به فارسی" width="100%"> |
 
-| مدل‌ها | تنظیمات (پوستهٔ روشن) |
+| مدل‌ها | تنظیمات (پوسته روشن) |
 | --- | --- |
-| <img src="assets/screenshots/models-dark-fa.png" alt="صفحهٔ مدل‌های RySRT" width="100%"> | <img src="assets/screenshots/settings-light-en.png" alt="صفحهٔ تنظیمات با پوستهٔ روشن" width="100%"> |
+| <img src="assets/screenshots/models-dark-fa.png" alt="صفحه مدل‌های RySRT" width="100%"> | <img src="assets/screenshots/settings-light-en.png" alt="تنظیمات با پوسته روشن" width="100%"> |
 
 ## نصب از Release
 
-نسخهٔ آمادهٔ دسکتاپ را برای **ویندوز x64** یا **لینوکس x64** دانلود کنید. نصاب ویندوز و هر دو بستهٔ پورتیبل شامل موتور بومی، FFmpeg، مدل فارسی و انگلیسی (`en-fa`) و Silero VAD هستند. از اولین اجرا می‌توانید آفلاین ضبط کنید یا زیرنویس فایل بگیرید. مدل زبان‌های دیگر در صفحهٔ **مدل‌ها** قابل دانلود است. [انتشارهای RySRT](https://github.com/Ryan-PG/Ry-SRT/releases/latest)
+آخرین نسخه را برای **ویندوز x64** یا **لینوکس x64** از [صفحه انتشارهای RySRT](https://github.com/Ryan-PG/Ry-SRT/releases/latest) دانلود کنید:
 
-| فایل | روش اجرا |
+| فایل | روش استفاده |
 | --- | --- |
-| `RySRT-Setup-<version>-windows-x64.exe` | برای کاربر فعلی ویندوز نصب می‌شود و ورودی منوی Start و میان‌بر اختیاری میز کار می‌سازد. دسترسی مدیر لازم نیست. |
-| `RySRT-<version>-windows-x64-portable.zip` | **Extract All** را بزنید و `RySRT.exe` را از پوشهٔ استخراج‌شده اجرا کنید. اگر ویندوز فایل اجرایی را از داخل ZIP باز کند، RySRT راهنمای استخراج را در صفحهٔ **مدل‌ها** نشان می‌دهد. |
-| `RySRT-<version>-linux-x64-portable.zip` | در Ubuntu 22.04 x64 یا توزیع جدیدتر و سازگار، بسته را استخراج و `./RySRT` را اجرا کنید. اگر مجوز اجرا هنگام استخراج از دست رفت، `chmod +x RySRT` را بزنید. |
-| `rysrt-<version>-py3-none-any.whl` | در پایتون ۳٫۱۰ یا جدیدتر، با `python -m pip install <downloaded-wheel-file>` نصب کنید و `rysrt` را اجرا کنید. برای راه‌اندازی موتور و مدل، بخش پایین را ببینید. |
-| `SHA256SUMS` | در ویندوز خروجی `Get-FileHash <file> -Algorithm SHA256` را با هش این فایل مقایسه کنید. در لینوکس `sha256sum -c SHA256SUMS` را اجرا کنید. |
+| `RySRT-Setup-<version>-windows-x64.exe` | نصاب کاربر فعلی ویندوز (بدون نیاز به دسترسی ادمین) با میانبر استارت و منوی کلیک راست. |
+| `RySRT-<version>-windows-x64-portable.zip` | استخراج کرده و `rysrt.exe` را اجرا کنید (~۲۱ مگابایت). مدل‌ها یک بار در `%LOCALAPPDATA%\RySRT\models` دانلود و بین آپدیت‌ها مشترک می‌مانند. |
+| `RySRT-<version>-linux-x64-portable.zip` | استخراج کرده و `./rysrt` را اجرا کنید (در صورت نیاز `chmod +x rysrt`). |
+| `SHA256SUMS` | بررسی صحت فایل با `Get-FileHash <file> -Algorithm SHA256` (ویندوز) یا `sha256sum -c SHA256SUMS` (لینوکس). |
 
-فایل‌های ویندوز در انتشار ۱٫۰٫۵ امضای دیجیتال ندارند و ممکن است SmartScreen هنگام اجرا پیام نشان بدهد. [یادداشت انتشار ۱٫۰٫۵](https://github.com/Ryan-PG/Ry-SRT/releases/tag/v1.0.5)
+> **نکته:** برای استخراج صدا از ویدیو/صوت و ساخت کاور، وجود `ffmpeg` در `PATH` سیستم (یا کنار فایل اجرایی) لازم است.
 
-در Debian/Ubuntu، در صورت نیاز کتابخانه‌های Qt و صدا را با `sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1 libxcb-cursor0 libportaudio2` نصب کنید. برای macOS از راهنمای اجرای سورس در بخش بعد استفاده کنید.
-
-فایل‌های موتور و مدل همراه را در پوشهٔ استخراج یا نصب نگه دارید. اگر پوشهٔ فایل اجرایی قابل نوشتن باشد، مدل‌های اضافه و زیرنویس پیش‌فرض ضبط در `tinyasr_data` همان‌جا ذخیره می‌شوند. برای پوشهٔ فقط‌خواندنی، مسیر داده در ویندوز `%LOCALAPPDATA%/RySRT/tinyasr_data` و در لینوکس `$XDG_DATA_HOME/RySRT/tinyasr_data` است (پیش‌فرض لینوکس `~/.local/share/RySRT/tinyasr_data` است). صفحهٔ **مدل‌ها** مسیرهای در حال استفاده را نشان می‌دهد.
-
-## اجرای اپ دسکتاپ از سورس
-
-به **پایتون ۳٫۱۰ یا جدیدتر** (نسخهٔ توسعه ۳٫۱۱ است) و یک میکروفون نیاز دارید.
-
-### Windows
-
-دستورها را داخل پوشهٔ پروژه اجرا کنید:
-
-</div>
-
-```powershell
-py -3.11 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m rysrt
-```
-
-<div dir="rtl">
-
-یا فقط روی **`run_rysrt.bat`** دوبار کلیک کنید: این فایل `.venv` را می‌سازد، وابستگی‌ها را نصب و برنامه را اجرا می‌کند. در نصب اول، Qt for Python (یعنی PySide6، چند صد مگابایت) دانلود می‌شود و با اینترنت کند کمی طول می‌کشد.
-
-### Linux
+## خط فرمان (CLI)
 
 </div>
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-./run_rysrt.sh          # یا: .venv/bin/python -m rysrt
+rysrt "Iceland.mp4"                                   # باز کردن مستقیم فایل در پنجره اصلی
+rysrt generate "Iceland.mp4" --language auto --format srt --compact
+rysrt translate "Iceland.srt" --target Persian
+rysrt status --json
+rysrt status --watch --json
+rysrt models list --json
+rysrt shell install                                   # ثبت منوی کلیک راست ویندوز (حذف با: rysrt shell remove)
 ```
 
 <div dir="rtl">
 
-اگر پنجره باز نشد، کتابخانه‌های سیستمی Qt (مثلاً در Debian/Ubuntu: `sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1`) و PortAudio (`libportaudio2`) را نصب کنید.
-
-### macOS
-
-</div>
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m rysrt
-```
-
-<div dir="rtl">
-
-در **System Settings ← Privacy & Security ← Microphone** به ترمینال (یا خود برنامه) اجازهٔ استفاده از میکروفون بدهید.
-
-### فایل اجرایی مستقل (بدون نیاز به پایتون)
-
-</div>
-
-```powershell
-.venv\Scripts\python -m pip install pyinstaller
-.venv\Scripts\python -m PyInstaller rysrt.spec
-dist\RySRT.exe
-```
-
-<div dir="rtl">
-
-PyInstaller برنامهٔ دسکتاپ و FFmpeg را در فایل اجرایی قرار می‌دهد. در ویندوز خروجی `dist/RySRT.exe` و در لینوکس و macOS خروجی `dist/RySRT` است. برای استفاده، موتور بومی و مدل را طبق بخش بعد آماده کنید.
-
-### راه‌اندازی موتور و مدل برای سورس یا wheel
-
-پس از اجرای برنامه از سورس یا wheel، برای ضبط و پیاده‌سازی فایل به صفحهٔ **مدل‌ها** بروید.
-
-۱. **ساخت موتور بومی** (از Release لازم نیست). برنامه [متن برنامهٔ tinyasr](https://github.com/dkaraush/tinyasr) را دریافت می‌کند، نوع کتابخانه را به `cdylib` تغییر می‌دهد و `cargo build --release --features c-api` را اجرا می‌کند. لازمه‌هایش:
-   - **Git**
-   - **Rust** (از <https://rustup.rs/> نصب کنید)
-   - یک **پیونددهندهٔ C** — در Windows، بار کاری *Desktop development with C++* در Visual Studio Community یا [C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
-
-   بار اول چند دقیقه طول می‌کشد. خروجی `tinyasr_data/engine-src/target/release/tinyasr.dll` است (یا `libtinyasr.so` / `libtinyasr.dylib`).
-
-۲. **دانلود یک مدل.** یکی را از فهرست برگزینید؛ مدل `en-fa` فارسی و انگلیسی را می‌فهمد. هر دانلود `silero_vad.onnx` را هم می‌گیرد که برای همهٔ مدل‌ها لازم است. فایل‌ها در `tinyasr_data/models/` ذخیره می‌شوند.
-
-به‌جای ساخت، می‌توانید یک کتابخانهٔ سازگارِ ساخته‌شدهٔ خودتان را در مسیری که صفحهٔ مدل‌ها نشان می‌دهد قرار دهید. پیش از استفاده، منبع و معماری آن را بررسی کنید.
-
-## روش استفاده
-
-۱. در **تنظیمات** زبان تشخیص، میکروفون، شمار رشته‌های پردازنده و پهنای جست‌وجو را انتخاب کنید (۱ سریع‌تر و ۴ دقیق‌تر است).
-
-۲. برای تغییر نحوهٔ تقسیم زیرنویس، گزینه‌های بخش **زیرنویس** را تغییر دهید و پیش‌نمایش را ببینید.
-
-۳. به **ضبط** بروید و دکمهٔ ضبط (یا `Ctrl+R`) را بزنید. صحبت کنید.
-
-۴. دوباره همان دکمه را بزنید تا ضبط بایستد. آخرین واژه‌ها نهایی و ذخیره می‌شوند.
-
-۵. **ذخیرهٔ متن (txt)** و **ذخیرهٔ زیرنویس (srt)** نتیجه را هر جا که بخواهید کپی می‌کنند؛ **باز کردن پوشه** فایل SRT ساخته‌شده حین ضبط را نشان می‌دهد.
-
-بستن پنجره حین ضبط، ضبط را متوقف و نهایی می‌کند.
-
-اگر تشخیص گفتار از صدا عقب می‌ماند، پهنای جست‌وجو را کم کنید، رشته‌های پردازنده را زیاد کنید یا **حالت پردازندهٔ کم‌مصرف** را روشن کنید.
-
-## پیاده‌سازی یک ویدیو یا فایل صوتی
-
-۱. صفحهٔ **ویدیو** را باز کنید و فایلی انتخاب کنید، یا آن را هر جای همان صفحه رها کنید: MP4، MKV، MOV، WebM، MP3، WAV، M4A، OGG، FLAC و هر چیز دیگری که ffmpeg بخواند.
-
-۲. RySRT صدا را استخراج می‌کند و پیشرفت و زیرنویس‌ها را هم‌زمان با پردازش نشان می‌دهد. مدل، زبان، رشته‌های پردازنده، پهنای جست‌وجو و تنظیمات زیرنویس از **تنظیمات** گرفته می‌شوند.
-
-۳. اگر گفتاری تشخیص داده شود، `name.srt` و `name.txt` کنار فایل ورودی ذخیره می‌شوند. برنامه برای حفظ فایل‌های موجود، در صورت نیاز پسوند عددی اضافه می‌کند. **لغو** نتیجهٔ تشخیص تا همان لحظه را نگه می‌دارد. با **باز کردن پوشه** هر دو فایل را پیدا کنید یا با **ذخیرهٔ زیرنویس** یک کپی SRT بگیرید.
-
-<img src="assets/screenshots/video-dark-fa.png" alt="صفحهٔ ویدیوی RySRT" width="100%">
-
-RySRT اولین مسیر صوتی فایل را با FFmpeg به صدای تک‌کانالهٔ ۱۶ کیلوهرتز تبدیل می‌کند. بسته‌های آماده مستقیماً از FFmpeg همراه خود استفاده می‌کنند. در سورس و wheel، برنامه FFmpeg را از طریق `imageio-ffmpeg` پیدا می‌کند و در صورت خطا `PATH` را بررسی می‌کند. صدای استخراج‌شده تا پایان پردازش در حافظه می‌ماند (حدود ۳٫۸ مگابایت برای هر دقیقه).
-
-## تنظیمات
-
-| بخش | تنظیم | پیش‌فرض | توضیح |
-| --- | --- | --- | --- |
-| تشخیص گفتار | مدل | `en-fa` | هر مدل از فهرست. |
-| | زبان | خودکار | کدهای زبان از خود مدل خوانده می‌شوند. |
-| | میکروفون | پیش‌فرض سیستم | با نام ذخیره می‌شود، پس با جابه‌جایی دستگاه به‌هم نمی‌ریزد. |
-| | رشته‌های پردازنده | ۲ | اگر پردازش کند است بیشتر کنید. |
-| | پهنای جست‌وجوی مرحلهٔ نهایی | ۴ | `۱` سریع‌تر، `۴` دقیق‌تر. |
-| | حالت پردازندهٔ کم‌مصرف | خاموش | برای رایانه‌های کند. |
-| زیرنویس | حداقل / حداکثر کلمه | ۴ / ۸ | حداقل نباید از حداکثر بیشتر باشد. |
-| | حداکثر مدت | ۵ ثانیه | فاصلهٔ شروع اولین واژه تا پایان آخرین واژه. |
-| | حداکثر نویسه در هر خط | ۴۲ | متن در مرز واژه‌ها شکسته می‌شود. |
-| | حداکثر خطوط | ۲ | زیرنویسی که به خطوط بیشتری نیاز داشته باشد تقسیم می‌شود. |
-| | فاصلهٔ مکث | ۰٫۶ ثانیه | مکثی به‌همین طول یا بیشتر، مرز ترجیحی است. |
-| | ذخیره روی دیسک | هر ۵ ثانیه | بازنویسی فایل SRT حین ضبط. |
-| خروجی | پوشهٔ زیرنویس | `subtitles/` در مسیر دادهٔ فعال | هر ضبط فایل خودش را دارد. |
-| ظاهر | پوسته | تیره | تیره یا روشن. |
-| | زبان برنامه | انگلیسی | انگلیسی یا فارسی؛ چیدمان برای فارسی آینه می‌شود. |
-
-تنظیمات با Qt ذخیره می‌شوند (`QSettings`): در Windows در رجیستری، در macOS در `~/Library/Preferences/com.rysrt.plist` و در Linux در `~/.config/RySRT/RySRT.conf`. **بازنشانی به پیش‌فرض** همه‌چیز جز پوسته و زبان را برمی‌گرداند.
-
-## زیرنویس SRT
-
-فقط واژه‌هایی که موتور **نهایی (commit)** کرده است در متن و در فایل زیرنویس می‌روند؛ واژه‌های موقت (کم‌رنگ) نمایش داده می‌شوند ولی هرگز ذخیره نمی‌شوند. اگر موتور واژه‌های نهایی را به‌طور کامل جایگزین کند (`replace`)، زیرنویس‌ها بازسازی و فایل بازنویسی می‌شود.
-
-- شروع هر زیرنویس از `start` اولین واژه و پایان آن از `end` آخرین واژه گرفته می‌شود.
-- زیرنویسِ دوخطی متعادل است: اگر شکستن خط یک واژه را تنها در خط دوم بگذارد، از شکافی استفاده می‌شود که دو خطش کمترین اختلاف طول را دارند، به شرطی که هر دو از حد نویسه بیرون نزنند.
-- سقف‌ها بر ترجیح‌ها مقدم‌اند: وقتی رعایت هم‌زمان همهٔ محدودیت‌ها ممکن نیست، حداقل کلمات و مکث اول کنار گذاشته می‌شوند، و واژه‌ای که از حد نویسه بلندتر است هرگز نصف نمی‌شود.
-- واژه‌های چسبیده (با `join`، مثل نشانه‌ای که به واژهٔ قبلی چسبیده) به‌هم می‌مانند و یک واژه شمرده می‌شوند. نویسه‌ها بر حسب نقطهٔ کد یونی‌کد شمرده می‌شوند.
-- نام فایل `subtitles_YYYYMMDD_HHMMSS_id.srt` است تا ضبط‌ها روی هم نوشته نشوند. نوشتن از طریق فایل موقت و تغییرنام اتمی انجام می‌شود؛ تا تکمیل نخستین زیرنویس هیچ فایلی نوشته نمی‌شود. نخستین زیرنویس بلافاصله ذخیره می‌شود، سپس فایل با فاصلهٔ تنظیم‌شده، در توقف و در خطا بازنویسی می‌شود.
-- آخرین زیرنویس فایل ممکن است تا پایان ضبط تغییر کند.
-
-زمان واژه‌ها از مدل می‌آید و با دقت ۰٫۰۱ ثانیه گزارش می‌شود؛ دقت آن به مدل وابسته است و مرز زیرنویس‌ها ممکن است کمی زود یا دیر باشد. زمان‌های نامعتبر به‌شکلی قابل پیش‌بینی جایگزین می‌شوند: زمان ناموجود یا غیرعددی به پایان واژهٔ قبلی می‌رود، زمان منفی صفر می‌شود و هیچ زیرنویسی پیش از شروعش تمام نمی‌شود.
-
-## رابط وب (Streamlit)
-
-رابط مرورگر هم همچنان در دسترس است و همان قابلیت‌ها را دارد:
-
-</div>
-
-```powershell
-.venv\Scripts\python -m streamlit run tinyasr_streamlit.py --server.address 127.0.0.1
-```
-
-<div dir="rtl">
-
-`run.bat` و `./run.sh` همین کار را می‌کنند و در صورت نیاز محیط را می‌سازند. نشانی چاپ‌شده را باز کنید، سپس **Build native engine**، **Download selected model + VAD**، تنظیم **4. Subtitles (SRT)** و شروع ضبط. سرور به `127.0.0.1` محدود است و صدا از رایانه خارج نمی‌شود.
+مستندات فنی بیشتر: [قرارداد CLI](docs/integrations/rysrt-cli.md) · [ماتریس قابلیت‌ها](docs/redesign/parity.md) · [اندازه‌گیری‌ها](docs/redesign/measurements.md)
 
 ## معماری
 
-```mermaid
-flowchart LR
-  Media[Video or audio file] --> FFmpeg[FFmpeg]
-  FFmpeg --> FFI
-  Mic[Microphone] --> PortAudio[sounddevice / PortAudio]
-  PortAudio --> Queue[Bounded audio queue]
-  Queue --> Resample[16 kHz float PCM]
-  Resample --> FFI[Python ctypes]
-  FFI --> Rust[tinyasr Rust library]
-  Models[Local TZF and VAD models] --> Rust
-  Rust --> Events[commit / partial / replace events]
-  Events --> SRT[subtitle_srt.py]
-  SRT --> Disk[Atomic SRT file]
-  Events --> UI[RySRT desktop or Streamlit UI]
-  SRT --> UI
-```
-
-| فایل | نقش |
-| --- | --- |
-| `rysrt/` | اپ دسکتاپ: `app.py` (پنجره و صفحه‌ها)، `video.py` (صفحهٔ ویدیو)، `theme.py` (پوسته‌ها)، `i18n.py` (رشته‌های انگلیسی و فارسی)، `settings.py`، `widgets.py`، `workers.py`، `__main__.py` (نقطهٔ ورود). |
-| `tinyasr_streamlit.py` | رابط وب Streamlit. |
-| `tinyasr_core.py` | هستهٔ مشترک: ساخت موتور، دانلود مدل، پوستهٔ ctypes و `Recorder` میکروفون. |
-| `media_transcribe.py` | ویدیو و فایل صوتی: استخراج صدا با ffmpeg و خواندن کامل فایل، با نوشتن `srt.` و `txt.` کنار فایل. |
-| `subtitle_srt.py` | تقسیم‌بندی زیرنویس، قالب‌بندی SRT، مدیریت رویدادها و ذخیرهٔ اتمیِ تدریجی؛ بدون وابستگی به رابط، صدا یا موتور. |
-| `pyproject.toml` | بستهٔ پایتونی `rysrt` (wheel): ماژول‌ها، فرمان `rysrt` و تصاویری که در زمان اجرا بارگذاری می‌شوند. |
-| `packaging/installer.iss` | نصاب Windows (Inno Setup). |
-| `.github/workflows/` | `ci.yml` آزمون‌ها را با هر پوش و pull request اجرا می‌کند؛ `release.yml` فایل‌های Release را می‌سازد. |
-| `assets/` | لوگو، بنر، آیکون‌ها و اسکرین‌شات‌ها. `tools/make_assets.py` لوگو، بنر و آیکون‌ها را می‌سازد و `tools/screenshot.py` از صفحات برنامه تصویر می‌گیرد. |
-| `tools/` | `make_assets.py` (تصاویر)، `screenshot.py` (عکس صفحه‌ها)، `smoke_exe.py` (راه‌اندازی فایل اجرایی در CI)، `release_notes.py` (نوشتن یادداشت انتشار). |
-| `tests/` | آزمون‌های دسکتاپ، وب، زیرنویس، رسانه و مسیرهای بسته‌بندی. |
-| `rysrt.spec` | ساخت با PyInstaller. |
-
-کتابخانهٔ کامپایل‌شده تشخیص گفتار و تشخیص فعالیت صدا را انجام می‌دهد؛ پایتون جریان میکروفون، رابط و فایل‌ها را مدیریت می‌کند و در پایان ضبط منابع بومی را آزاد می‌کند.
-
-## رفع اشکال
-
-| مشکل | راهکار |
-| --- | --- |
-| پیام «موتور بومی را بسازید…» | یک مدل دانلود کنید و اگر صفحهٔ مدل‌ها موتور را نصب‌نشده نشان می‌دهد آن را بسازید. در فایل‌های Release موتور هست. |
-| صفحهٔ مدل‌ها می‌گوید برنامه از داخل فایل zip اجرا شده | RySRT را ببندید، روی فایل zip دانلودشده کلیک راست → **Extract All**، و RySRT را از پوشهٔ استخراج‌شده اجرا کنید. |
-| ساخت موتور در Windows شکست می‌خورد | Git، Rust و Visual Studio C++ Build Tools را نصب کنید و ترمینال را دوباره باز کنید تا `cargo` در `PATH` باشد. گزارش ساخت در صفحهٔ مدل‌ها نمایش داده می‌شود. |
-| «خطای میکروفون» | دستگاه دیگری را در تنظیمات برگزینید، مجوز سیستم‌عامل را بدهید و راه‌انداز PortAudio را بررسی کنید. |
-| پردازش کند یا «عقب می‌ماند» | پهنای جست‌وجو را کم کنید، رشته‌ها را زیاد کنید یا حالت کم‌مصرف را روشن کنید. |
-| فایل SRT به‌روز نمی‌شود | فایل هر چند ثانیه بازنویسی می‌شود؛ پوشه را با **باز کردن پوشه** ببینید. اگر برنامهٔ دیگری فایل را باز نگه داشته باشد، نوشتن خودکار دوباره تلاش می‌شود. |
-| فایل اجرایی مستقل موتور را پیدا نمی‌کند | موتور در `tinyasr_data/engine-src/` کنار فایل اجرایی است و باید برای همان سیستم‌عامل و معماری باشد. بسته‌های Release آن را دارند؛ فایل اجراییِ ساخته‌شده با دست ندارد و باید از صفحهٔ مدل‌ها **ساخت موتور بومی** را بزنید. |
-| تنظیمات به‌هم ریخته | **بازنشانی به پیش‌فرض** را در صفحهٔ تنظیمات بزنید. |
-
-## توسعه
-
 </div>
 
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m unittest discover -s tests
-.venv\Scripts\python -m compileall -q tinyasr_core.py subtitle_srt.py tinyasr_streamlit.py media_transcribe.py rysrt tools tests
-.venv\Scripts\python -m pip check
-.venv\Scripts\python tools\screenshot.py        # همهٔ صفحه‌ها را برای بررسی چیدمان به PNG می‌برد
-.venv\Scripts\python tools\make_assets.py       # لوگو، بنر و آیکون‌ها را دوباره از منابع SVG می‌سازد
-.venv\Scripts\python -m pip wheel . --no-deps --wheel-dir dist   # builds the wheel
+```mermaid
+flowchart LR
+  Media[Video / Audio] --> FFmpeg[FFmpeg 16 kHz PCM]
+  FFmpeg --> Core[rysrt-core]
+  Mic[Microphone via cpal] --> Core
+  Models[TinyASR .tzf + Silero VAD] --> Core
+  Core --> SRT[SRT / TXT Builder]
+  SRT --> LLM[Chunked LLM Translator via ureq]
+  Core --> UI[rysrt-app · Slint UI & CLI]
+  Platform[rysrt-platform · Tray, Hotkeys, Shell, Clipboard] --> UI
 ```
 
 <div dir="rtl">
 
-ورک‌فلوی [CI](.github/workflows/ci.yml) آزمون‌های ویندوز و لینوکس و نصب wheel را بررسی می‌کند. ورک‌فلوی [Release](.github/workflows/release.yml) علاوه بر ساخت بسته‌ها، اجرای فایل اجرایی و وجود نسخهٔ همراه موتور، FFmpeg و مدل را بررسی می‌کند.
+| مسیر | نقش |
+| --- | --- |
+| `crates/rysrt-core` | موتور `tinyasr`، کاتالوگ و دانلودر مدل، دیکد و پخش رسانه، ضبط میکروفون (`cpal`)، ساخت SRT، مترجم پارت‌بندی‌شده LLM، صف و تنظیمات. |
+| `crates/rysrt-app` | رابط کاربری Slint (`MainWindow`، `CompactCardWindow`، `CompactPillWindow`، `DictationOrbWindow`)، CLI و دو زبانه‌سازی. |
+| `crates/rysrt-platform` | منوی کلیک راست ویندوز/لینوکس، Clipboard و Paste، شورتکات سراسری، System Tray و افکت شیشه‌ای پنجره. |
+| `packaging/` | نصاب Inno Setup ویندوز (`installer.iss`) و بسته‌بندی لینوکس. |
+| `.github/workflows/` | `ci.yml` (بررسی فرمت، تست و بیلد) و `release.yml` (ساخت پرتابل و نصاب). |
 
-دانلود مدل و ساخت از منبع یک بار به اینترنت نیاز دارد؛ پس از آن همه‌چیز آفلاین کار می‌کند. بالادست چک‌سام منتشر نمی‌کند و موتور هنگام بارگذاری، مدل را اعتبارسنجی می‌کند.
+## توسعه و ساخت از سورس
 
-### انتشار نسخهٔ جدید
+پیش‌نیازها: ابزارهای Rust (`rustup`)، وجود `ffmpeg` در `PATH` (و در لینوکس: `libfontconfig1-dev libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev`).
 
-برای انتشار یک Release جدید، `__version__` را در `rysrt/__init__.py` بگذارید و تگی با همان شماره (`v1.2.3`) پوش کنید؛ [ورک‌فلوی Release](.github/workflows/release.yml) آزمون‌ها را اجرا می‌کند، همهٔ فایل‌های بالا را می‌سازد و به Release می‌چسباند. تگ باید با `__version__` یکی باشد وگرنه اجرا متوقف می‌شود.
+</div>
 
-فایل اجرایی و نصاب Windows وقتی امضا می‌شوند که secretهای ریپو با نام‌های `WINDOWS_CERTIFICATE` (فایل `.pfx` یا `.p12` با کدگذاری Base64) و `WINDOWS_CERTIFICATE_PASSWORD` موجود باشند؛ بدون آن‌ها مرحلهٔ امضا ([tools/code_sign.ps1](tools/code_sign.ps1)) رد می‌شود و ریلیزنوت می‌گوید فایل‌ها امضا نشده‌اند.
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets
+cargo test --workspace
+cargo build --release -p rysrt
+```
 
-## مجوز و قدردانی
+<div dir="rtl">
 
-[tinyasr و مدل‌های آن تحت GPL-3.0-or-later هستند](https://github.com/dkaraush/tinyasr/blob/main/LICENSE). [Silero VAD مجوز MIT دارد](https://github.com/snakers4/silero-vad). Qt for Python (PySide6) تحت LGPLv3 است. README بالادستی اطلاعات داده‌های آموزشی و انتساب را توضیح می‌دهد؛ پیش از بازتوزیع مدل یا باینری شرایط آن را بررسی کنید. هیچ مدل یا باینری در این مخزن قرار داده نشده است.
+برای انتشار نسخه جدید، مقدار `version` را در `Cargo.toml` تنظیم و تگ هم‌نام (`v<version>`) را پوش کنید تا ورکفلوی `release.yml` بیلد و انتشار را انجام دهد.
 
-منابع رسمی: [مخزن و فهرست مدل‌های tinyasr](https://github.com/dkaraush/tinyasr) · [سرآیند C API](https://github.com/dkaraush/tinyasr/blob/main/include/tinyasr.h) · [Qt for Python](https://doc.qt.io/qtforpython-6/) · [مستندات Streamlit](https://docs.streamlit.io/) · [مستندات sounddevice](https://python-sounddevice.readthedocs.io/)
+## مجوزها
+
+[tinyasr و مدل‌های آن تحت GPL-3.0-or-later](https://github.com/dkaraush/tinyasr/blob/main/LICENSE) · [Silero VAD تحت MIT](https://github.com/snakers4/silero-vad) · [Slint](https://slint.dev/) · [cpal](https://github.com/RustAudio/cpal) · [FFmpeg](https://ffmpeg.org/).
 
 </div>

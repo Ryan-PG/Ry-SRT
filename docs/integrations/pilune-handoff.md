@@ -12,7 +12,7 @@
   - One-shot poll: `rysrt status --json` (exits immediately, never starts inference/GUI, recovers stale crashed workers).
   - Real-time stream: `rysrt status --watch --json` (newline-delimited JSON on `sequence` change).
   - Controls: `rysrt pause --job <JOB_ID>`, `rysrt resume --job <JOB_ID>`, `rysrt cancel --job <JOB_ID>`, `rysrt open-output --job <JOB_ID>`.
-- **Deferred in RySRT:** Subtitle translation (`Translate to`) is currently `Off` / deferred (`rysrt translate` exits with code `4`).
+- **Subtitle translation:** Chunked OpenAI-compatible LLM SRT translation is available via `rysrt translate <file.srt> --target <lang>` and the GUI **Translate** action.
 
 ## Assignment B Roadmap (To Execute Later)
 
