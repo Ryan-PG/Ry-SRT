@@ -30,6 +30,544 @@ pub fn attach_parent_console() {
 pub fn attach_parent_console() {}
 
 #[cfg(windows)]
+pub fn get_cursor_pos() -> (i32, i32) {
+    #[repr(C)]
+    struct Point {
+        x: i32,
+        y: i32,
+    }
+    unsafe extern "system" {
+        fn GetCursorPos(lp_point: *mut Point) -> i32;
+    }
+    let mut pt = Point { x: 200, y: 200 };
+    unsafe {
+        let _ = GetCursorPos(&mut pt);
+    }
+    (pt.x, pt.y)
+}
+
+#[cfg(not(windows))]
+pub fn get_cursor_pos() -> (i32, i32) {
+    (200, 200)
+}
+
+#[cfg(windows)]
+pub fn active_window_handle() -> isize {
+    unsafe extern "system" {
+        fn GetForegroundWindow() -> isize;
+    }
+    unsafe { GetForegroundWindow() }
+}
+
+#[cfg(not(windows))]
+pub fn active_window_handle() -> isize {
+    0
+}
+
+#[cfg(windows)]
+pub fn restore_window_focus(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    unsafe extern "system" {
+        fn SetForegroundWindow(h_wnd: isize) -> i32;
+    }
+    unsafe {
+        let _ = SetForegroundWindow(hwnd);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn restore_window_focus(_hwnd: isize) {}
+
+#[cfg(windows)]
+pub fn type_unicode_text(text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    struct KeybdInput {
+        w_vk: u16,
+        w_scan: u16,
+        dw_flags: u32,
+        time: u32,
+        dw_extra_info: usize,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    union InputUnion {
+        ki: KeybdInput,
+        _pad: [u8; 32],
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    struct Input {
+        r#type: u32,
+        u: InputUnion,
+    }
+    unsafe extern "system" {
+        fn SendInput(c_inputs: u32, p_inputs: *const Input, cb_size: i32) -> u32;
+    }
+    const INPUT_KEYBOARD: u32 = 1;
+    const KEYEVENTF_KEYUP: u32 = 0x0002;
+    const KEYEVENTF_UNICODE: u32 = 0x0004;
+
+    let mut inputs: Vec<Input> = Vec::new();
+    for code in text.encode_utf16() {
+        inputs.push(Input {
+            r#type: INPUT_KEYBOARD,
+            u: InputUnion {
+                ki: KeybdInput {
+                    w_vk: 0,
+                    w_scan: code,
+                    dw_flags: KEYEVENTF_UNICODE,
+                    time: 0,
+                    dw_extra_info: 0,
+                },
+            },
+        });
+        inputs.push(Input {
+            r#type: INPUT_KEYBOARD,
+            u: InputUnion {
+                ki: KeybdInput {
+                    w_vk: 0,
+                    w_scan: code,
+                    dw_flags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                    time: 0,
+                    dw_extra_info: 0,
+                },
+            },
+        });
+    }
+    if !inputs.is_empty() {
+        unsafe {
+            let _ = SendInput(
+                inputs.len() as u32,
+                inputs.as_ptr(),
+                std::mem::size_of::<Input>() as i32,
+            );
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn type_unicode_text(_text: &str) {}
+
+#[cfg(windows)]
+pub fn spawn_global_hotkey_listener<F>(
+    hotkey: &str,
+    on_trigger: F,
+) -> std::sync::Arc<std::sync::atomic::AtomicBool>
+where
+    F: Fn() + Send + 'static,
+{
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_c = stop.clone();
+    let (mods, vk) = parse_hotkey_win(hotkey);
+
+    std::thread::spawn(move || {
+        #[repr(C)]
+        struct Msg {
+            hwnd: isize,
+            message: u32,
+            w_param: usize,
+            l_param: isize,
+            time: u32,
+            pt_x: i32,
+            pt_y: i32,
+        }
+        unsafe extern "system" {
+            fn RegisterHotKey(h_wnd: isize, id: i32, fs_modifiers: u32, vk: u32) -> i32;
+            fn UnregisterHotKey(h_wnd: isize, id: i32) -> i32;
+            fn PeekMessageW(lp_msg: *mut Msg, h_wnd: isize, min: u32, max: u32, remove: u32)
+            -> i32;
+        }
+        const WM_HOTKEY: u32 = 0x0312;
+        const PM_REMOVE: u32 = 0x0001;
+        const HOTKEY_ID: i32 = 0x5259; // "RY"
+
+        unsafe {
+            if RegisterHotKey(0, HOTKEY_ID, mods, vk) == 0 {
+                return;
+            }
+        }
+        let mut msg = Msg {
+            hwnd: 0,
+            message: 0,
+            w_param: 0,
+            l_param: 0,
+            time: 0,
+            pt_x: 0,
+            pt_y: 0,
+        };
+        while !stop_c.load(Ordering::Relaxed) {
+            let has = unsafe { PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) };
+            if has != 0 {
+                if msg.message == WM_HOTKEY && msg.w_param == HOTKEY_ID as usize {
+                    on_trigger();
+                }
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(35));
+            }
+        }
+        unsafe {
+            let _ = UnregisterHotKey(0, HOTKEY_ID);
+        }
+    });
+
+    stop
+}
+
+#[cfg(windows)]
+fn parse_hotkey_win(spec: &str) -> (u32, u32) {
+    const MOD_ALT: u32 = 0x0001;
+    const MOD_CONTROL: u32 = 0x0002;
+    const MOD_SHIFT: u32 = 0x0004;
+    const MOD_NOREPEAT: u32 = 0x4000;
+    match spec {
+        "Alt+Space" => (MOD_ALT | MOD_NOREPEAT, 0x20),
+        "Ctrl+Alt+V" => (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 0x56),
+        "F9" => (MOD_NOREPEAT, 0x78),
+        _ => (MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x20), // Ctrl+Shift+Space
+    }
+}
+
+#[cfg(not(windows))]
+pub fn spawn_global_hotkey_listener<F>(
+    _hotkey: &str,
+    _on_trigger: F,
+) -> std::sync::Arc<std::sync::atomic::AtomicBool>
+where
+    F: Fn() + Send + 'static,
+{
+    std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
+}
+
+#[cfg(windows)]
+pub fn spawn_tray_icon<FOpen, FQuit>(
+    on_open: FOpen,
+    on_quit: FQuit,
+) -> std::sync::Arc<std::sync::atomic::AtomicBool>
+where
+    FOpen: Fn() + Send + Sync + 'static,
+    FQuit: Fn() + Send + Sync + 'static,
+{
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_c = stop.clone();
+
+    std::thread::spawn(move || {
+        use std::ffi::c_void;
+        use std::ptr::null_mut;
+
+        const WM_APP: u32 = 0x8000;
+        const WM_TRAY: u32 = WM_APP + 1;
+        const WM_COMMAND: u32 = 0x0111;
+        const WM_DESTROY: u32 = 0x0002;
+        const WM_LBUTTONUP: u32 = 0x0202;
+        const WM_RBUTTONUP: u32 = 0x0205;
+        const NIM_ADD: u32 = 0x00000000;
+        const NIM_DELETE: u32 = 0x00000002;
+        const NIF_MESSAGE: u32 = 0x00000001;
+        const NIF_ICON: u32 = 0x00000002;
+        const NIF_TIP: u32 = 0x00000004;
+        const MF_STRING: u32 = 0x00000000;
+        const TPM_RIGHTALIGN: u32 = 0x0008;
+        const TPM_BOTTOMALIGN: u32 = 0x0020;
+        const ID_OPEN: usize = 1001;
+        const ID_QUIT: usize = 1002;
+
+        #[repr(C)]
+        struct WndClassW {
+            style: u32,
+            lpfn_wnd_proc: unsafe extern "system" fn(isize, u32, usize, isize) -> isize,
+            cb_cls_extra: i32,
+            cb_wnd_extra: i32,
+            h_instance: isize,
+            h_icon: isize,
+            h_cursor: isize,
+            hbr_background: isize,
+            lpsz_menu_name: *const u16,
+            lpsz_class_name: *const u16,
+        }
+
+        #[repr(C)]
+        struct NotifyIconDataW {
+            cb_size: u32,
+            h_wnd: isize,
+            u_id: u32,
+            u_flags: u32,
+            u_callback_message: u32,
+            h_icon: isize,
+            sz_tip: [u16; 128],
+            dw_state: u32,
+            dw_state_mask: u32,
+            sz_info: [u16; 256],
+            u_timeout_or_version: u32,
+            sz_info_title: [u16; 64],
+            dw_info_flags: u32,
+            guid_item: [u8; 16],
+            h_balloon_icon: isize,
+        }
+
+        #[repr(C)]
+        struct Point {
+            x: i32,
+            y: i32,
+        }
+
+        #[repr(C)]
+        struct Msg {
+            hwnd: isize,
+            message: u32,
+            w_param: usize,
+            l_param: isize,
+            time: u32,
+            pt_x: i32,
+            pt_y: i32,
+        }
+
+        struct TrayCallbacks {
+            open: Box<dyn Fn() + Send + Sync>,
+            quit: Box<dyn Fn() + Send + Sync>,
+        }
+
+        unsafe extern "system" {
+            fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
+            fn RegisterClassW(lp_wnd_class: *const WndClassW) -> u16;
+            fn CreateWindowExW(
+                ex_style: u32,
+                class_name: *const u16,
+                window_name: *const u16,
+                style: u32,
+                x: i32,
+                y: i32,
+                w: i32,
+                h: i32,
+                parent: isize,
+                menu: isize,
+                instance: isize,
+                param: *const c_void,
+            ) -> isize;
+            fn DefWindowProcW(hwnd: isize, msg: u32, w: usize, l: isize) -> isize;
+            fn SetWindowLongPtrW(hwnd: isize, index: i32, new_long: isize) -> isize;
+            fn GetWindowLongPtrW(hwnd: isize, index: i32) -> isize;
+            fn LoadIconW(instance: isize, icon_name: *const u16) -> isize;
+            fn ExtractIconW(instance: isize, exe_file_name: *const u16, icon_index: u32) -> isize;
+            fn Shell_NotifyIconW(dw_message: u32, lp_data: *const NotifyIconDataW) -> i32;
+            fn CreatePopupMenu() -> isize;
+            fn AppendMenuW(
+                h_menu: isize,
+                flags: u32,
+                id_new_item: usize,
+                lp_new_item: *const u16,
+            ) -> i32;
+            fn TrackPopupMenu(
+                h_menu: isize,
+                flags: u32,
+                x: i32,
+                y: i32,
+                reserved: i32,
+                hwnd: isize,
+                rect: *const c_void,
+            ) -> i32;
+            fn DestroyMenu(h_menu: isize) -> i32;
+            fn GetCursorPos(lp_point: *mut Point) -> i32;
+            fn SetForegroundWindow(h_wnd: isize) -> i32;
+            fn PeekMessageW(lp_msg: *mut Msg, h_wnd: isize, min: u32, max: u32, remove: u32)
+            -> i32;
+            fn TranslateMessage(lp_msg: *const Msg) -> i32;
+            fn DispatchMessageW(lp_msg: *const Msg) -> isize;
+            fn DestroyWindow(hwnd: isize) -> i32;
+            fn PostQuitMessage(exit_code: i32);
+        }
+
+        unsafe extern "system" fn wnd_proc(hwnd: isize, msg: u32, w: usize, l: isize) -> isize {
+            const GWLP_USERDATA: i32 = -21;
+            let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const TrayCallbacks;
+            if msg == WM_TRAY && !ptr.is_null() {
+                let ev = (l as u32) & 0xFFFF;
+                if ev == WM_LBUTTONUP {
+                    unsafe { ((*ptr).open)() };
+                    return 0;
+                } else if ev == WM_RBUTTONUP {
+                    let mut pt = Point { x: 0, y: 0 };
+                    unsafe {
+                        GetCursorPos(&mut pt);
+                        SetForegroundWindow(hwnd);
+                        let menu = CreatePopupMenu();
+                        let open_lbl: Vec<u16> = "Open RySRT\0".encode_utf16().collect();
+                        let quit_lbl: Vec<u16> = "Quit\0".encode_utf16().collect();
+                        AppendMenuW(menu, MF_STRING, ID_OPEN, open_lbl.as_ptr());
+                        AppendMenuW(menu, MF_STRING, ID_QUIT, quit_lbl.as_ptr());
+                        TrackPopupMenu(
+                            menu,
+                            TPM_RIGHTALIGN | TPM_BOTTOMALIGN,
+                            pt.x,
+                            pt.y,
+                            0,
+                            hwnd,
+                            null_mut(),
+                        );
+                        DestroyMenu(menu);
+                    }
+                    return 0;
+                }
+            } else if msg == WM_COMMAND && !ptr.is_null() {
+                let id = w & 0xFFFF;
+                if id == ID_OPEN {
+                    unsafe { ((*ptr).open)() };
+                    return 0;
+                } else if id == ID_QUIT {
+                    unsafe {
+                        ((*ptr).quit)();
+                        PostQuitMessage(0);
+                    }
+                    return 0;
+                }
+            } else if msg == WM_DESTROY {
+                unsafe { PostQuitMessage(0) };
+                return 0;
+            }
+            unsafe { DefWindowProcW(hwnd, msg, w, l) }
+        }
+
+        let class_name: Vec<u16> = "RySRTTrayWindow\0".encode_utf16().collect();
+        let h_inst = unsafe { GetModuleHandleW(null_mut()) };
+        let wc = WndClassW {
+            style: 0,
+            lpfn_wnd_proc: wnd_proc,
+            cb_cls_extra: 0,
+            cb_wnd_extra: 0,
+            h_instance: h_inst,
+            h_icon: 0,
+            h_cursor: 0,
+            hbr_background: 0,
+            lpsz_menu_name: null_mut(),
+            lpsz_class_name: class_name.as_ptr(),
+        };
+        unsafe { RegisterClassW(&wc) };
+
+        let hwnd = unsafe {
+            CreateWindowExW(
+                0,
+                class_name.as_ptr(),
+                class_name.as_ptr(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                h_inst,
+                null_mut(),
+            )
+        };
+        if hwnd == 0 {
+            return;
+        }
+
+        let cbs = Box::new(TrayCallbacks {
+            open: Box::new(on_open),
+            quit: Box::new(on_quit),
+        });
+        let cbs_ptr = Box::into_raw(cbs);
+        unsafe { SetWindowLongPtrW(hwnd, -21, cbs_ptr as isize) };
+
+        let exe_u16: Vec<u16> = std::env::current_exe()
+            .map(|p| {
+                p.to_string_lossy()
+                    .encode_utf16()
+                    .chain(std::iter::once(0))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut h_icon = if !exe_u16.is_empty() {
+            unsafe { ExtractIconW(h_inst, exe_u16.as_ptr(), 0) }
+        } else {
+            0
+        };
+        if h_icon == 0 || h_icon == 1 {
+            h_icon = unsafe { LoadIconW(0, 32512 as *const u16) };
+        }
+
+        let mut nid = NotifyIconDataW {
+            cb_size: std::mem::size_of::<NotifyIconDataW>() as u32,
+            h_wnd: hwnd,
+            u_id: 1,
+            u_flags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+            u_callback_message: WM_TRAY,
+            h_icon,
+            sz_tip: [0; 128],
+            dw_state: 0,
+            dw_state_mask: 0,
+            sz_info: [0; 256],
+            u_timeout_or_version: 0,
+            sz_info_title: [0; 64],
+            dw_info_flags: 0,
+            guid_item: [0; 16],
+            h_balloon_icon: 0,
+        };
+        for (i, u) in "RySRT".encode_utf16().enumerate() {
+            if i < 127 {
+                nid.sz_tip[i] = u;
+            }
+        }
+        unsafe { Shell_NotifyIconW(NIM_ADD, &nid) };
+
+        let mut msg = Msg {
+            hwnd: 0,
+            message: 0,
+            w_param: 0,
+            l_param: 0,
+            time: 0,
+            pt_x: 0,
+            pt_y: 0,
+        };
+        while !stop_c.load(Ordering::Relaxed) {
+            let has = unsafe { PeekMessageW(&mut msg, 0, 0, 0, 1) };
+            if has != 0 {
+                if msg.message == 0x0012 {
+                    break;
+                }
+                unsafe {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+
+        unsafe {
+            Shell_NotifyIconW(NIM_DELETE, &nid);
+            DestroyWindow(hwnd);
+            drop(Box::from_raw(cbs_ptr));
+        }
+    });
+
+    stop
+}
+
+#[cfg(not(windows))]
+pub fn spawn_tray_icon<FOpen, FQuit>(
+    _on_open: FOpen,
+    _on_quit: FQuit,
+) -> std::sync::Arc<std::sync::atomic::AtomicBool>
+where
+    FOpen: Fn() + Send + Sync + 'static,
+    FQuit: Fn() + Send + Sync + 'static,
+{
+    std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
+}
+
+#[cfg(windows)]
 pub fn install_classic_shell(exe: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     use std::process::Command;

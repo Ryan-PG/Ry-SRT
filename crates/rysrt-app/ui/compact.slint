@@ -278,3 +278,62 @@ export component CompactPillWindow inherits Window {
         }
     }
 }
+
+export component DictationOrbWindow inherits Window {
+    title: "RySRT Dictation";
+    width: 44px;
+    height: 44px;
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+
+    in-out property <float> level: 0.25;
+    callback stop-clicked();
+
+    Rectangle {
+        width: 38px;
+        height: 38px;
+        x: 3px;
+        y: 3px;
+        border-radius: 19px;
+        background: orb-ta.has-hover ? #eb5d58 : #e2504c;
+        border-width: 1px;
+        border-color: rgba(255, 255, 255, 0.22);
+
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: center;
+
+            Rectangle {
+                width: 3px;
+                height: 6px + 8px * clamp(root.level, 0.0, 1.0);
+                y: (parent.height - self.height) / 2;
+                border-radius: 1.5px;
+                background: #ffffff;
+                animate height { duration: 90ms; }
+            }
+            Rectangle {
+                width: 3px;
+                height: 10px + 10px * clamp(root.level, 0.0, 1.0);
+                y: (parent.height - self.height) / 2;
+                border-radius: 1.5px;
+                background: #ffffff;
+                animate height { duration: 90ms; }
+            }
+            Rectangle {
+                width: 3px;
+                height: 6px + 8px * clamp(root.level, 0.0, 1.0);
+                y: (parent.height - self.height) / 2;
+                border-radius: 1.5px;
+                background: #ffffff;
+                animate height { duration: 90ms; }
+            }
+        }
+
+        orb-ta := TouchArea {
+            accessible-role: button;
+            accessible-label: "Stop dictation";
+            clicked => { root.stop-clicked(); }
+        }
+    }
+}
