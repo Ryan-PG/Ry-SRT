@@ -815,6 +815,7 @@ fn wire_app(
                 ui.set_active_view("home".into());
                 ui.set_has_file(true);
                 ui.set_is_srt_file(is_srt);
+                ui.set_has_srt_ready(is_srt);
                 ui.set_is_complete(false);
                 ui.set_is_playing(false);
                 ui.set_is_drag_over(false);
@@ -1227,6 +1228,7 @@ fn wire_app(
                                 (false, None) => "no speech detected".to_string(),
                             };
                             state_bg.lock().unwrap().last_srt = Some(primary_path);
+                            ui.set_has_srt_ready(srt_written);
                             ui.set_is_complete(true);
                             ui.set_output_summary(
                                 format!("{} cues → {}", out.cue_count, display_name).into(),

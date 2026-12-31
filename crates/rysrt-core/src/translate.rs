@@ -15,9 +15,9 @@ pub struct SrtCue {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct CuePayload {
-    id: usize,
-    text: String,
+pub struct CuePayload {
+    pub id: usize,
+    pub text: String,
 }
 
 #[derive(Debug, Clone)]
@@ -188,42 +188,79 @@ fn translate_chunk(
         format!("{base}/chat/completions")
     };
 
-    let mut req = ureq::post(&url).header("Content-Type", "application/json");
-    if !cfg.api_key.trim().is_empty() {
-        req = req.header("Authorization", &format!("Bearer {}", cfg.api_key.trim()));
-    }
-
     let body_str =
         serde_json::to_string(&body).map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
 
-    let mut resp = req
-        .send(body_str.as_bytes())
-        .map_err(|e| TranslateError::Http(e.to_string()))?;
-    let resp_str = resp
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
-    let val: serde_json::Value = serde_json::from_str(&resp_str)
-        .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .build()
+        .into();
 
-    let content = val
-        .get("choices")
-        .and_then(|c| c.get(0))
-        .and_then(|c| c.get("message"))
-        .and_then(|m| m.get("content"))
-        .and_then(|c| c.as_str())
-        .ok_or_else(|| {
-            TranslateError::InvalidResponse(format!(
-                "missing choices[0].message.content in response: {val}"
-            ))
-        })?;
+    let delays = [2_u64, 5, 10, 20];
+    let mut last_err = String::new();
+    for attempt in 0..=delays.len() {
+        let mut req = agent
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .header("User-Agent", "RySRT/1.0.7");
+        if !cfg.api_key.trim().is_empty() {
+            req = req.header("Authorization", &format!("Bearer {}", cfg.api_key.trim()));
+        }
 
-    let parsed = extract_json_array(content)?;
-    let mut map = HashMap::new();
-    for item in parsed {
-        map.insert(item.id, item.text);
+        match req.send(body_str.as_bytes()) {
+            Ok(mut resp) => {
+                let status = resp.status().as_u16();
+                let resp_str = resp
+                    .body_mut()
+                    .read_to_string()
+                    .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
+
+                if (200..300).contains(&status) {
+                    let val: serde_json::Value = serde_json::from_str(&resp_str)
+                        .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
+                    let content = val
+                        .get("choices")
+                        .and_then(|c| c.get(0))
+                        .and_then(|c| c.get("message"))
+                        .and_then(|m| m.get("content"))
+                        .and_then(|c| c.as_str())
+                        .ok_or_else(|| {
+                            TranslateError::InvalidResponse(format!(
+                                "missing choices[0].message.content in response: {val}"
+                            ))
+                        })?;
+                    let parsed = extract_json_array(content)?;
+                    let mut map = HashMap::new();
+                    for item in parsed {
+                        map.insert(item.id, item.text);
+                    }
+                    return Ok(map);
+                }
+
+                last_err = if resp_str.trim().is_empty() {
+                    format!("HTTP {status}")
+                } else {
+                    format!("HTTP {status}: {}", resp_str.trim())
+                };
+                if (status == 429 || status >= 500) && attempt < delays.len() {
+                    std::thread::sleep(std::time::Duration::from_secs(delays[attempt]));
+                    continue;
+                }
+                return Err(TranslateError::Http(last_err));
+            }
+            Err(e) => {
+                last_err = e.to_string();
+                if attempt < delays.len() {
+                    std::thread::sleep(std::time::Duration::from_secs(delays[attempt]));
+                    continue;
+                }
+                return Err(TranslateError::Http(last_err));
+            }
+        }
     }
-    Ok(map)
+
+    Err(TranslateError::Http(last_err))
 }
 
 /// Translates an `.srt` file in structured chunks and writes `<stem>.<lang>.srt`.
@@ -245,7 +282,10 @@ where
     let mut done = 0usize;
     on_progress(0, total);
 
-    for chunk in cues.chunks_mut(CHUNK_SIZE) {
+    for (idx, chunk) in cues.chunks_mut(CHUNK_SIZE).enumerate() {
+        if idx > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
         let translated = translate_chunk(cfg, chunk)?;
         for cue in chunk.iter_mut() {
             if let Some(t) = translated.get(&cue.index) {

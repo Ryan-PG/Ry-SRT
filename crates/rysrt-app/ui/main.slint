@@ -81,6 +81,7 @@ export component MainWindow inherits Window {
     in-out property <bool> is-working: false;
     in-out property <bool> is-paused: false;
     in-out property <bool> is-complete: false;
+    in-out property <bool> has-srt-ready: false;
     in-out property <bool> is-srt-file: false;
     in-out property <bool> is-playing: false;
     in-out property <bool> is-drag-over: false;
@@ -1400,7 +1401,7 @@ export component MainWindow inherits Window {
                         height: 46px;
                         border-radius: 12px;
                         background: gen-ta.pressed ? #e29152 : (gen-ta.has-hover ? Theme.accent-hover : Theme.accent);
-                        opacity: (root.has-file && (root.model-ready || root.is-srt-file || root.is-complete)) ? 1.0 : 0.45;
+                        opacity: (root.has-file && (root.model-ready || root.is-srt-file || root.is-complete || root.has-srt-ready)) ? 1.0 : 0.45;
                         animate background { duration: 100ms; }
 
                         HorizontalLayout {
@@ -1415,7 +1416,7 @@ export component MainWindow inherits Window {
                                 commands: "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V5Z M7 8.5h10 M7 12h6";
                             }
                             Text {
-                                text: (root.is-srt-file || root.is-complete)
+                                text: (root.is-srt-file || root.is-complete || root.has-srt-ready)
                                     ? ("Translate → " + (root.setting-translate-target == "" ? "Persian" : root.setting-translate-target))
                                     : (root.model-ready ? root.lbl-generate : root.model-label);
                                 color: Theme.accent-text;
@@ -1430,7 +1431,7 @@ export component MainWindow inherits Window {
                             accessible-role: button;
                             accessible-label: root.lbl-generate;
                             clicked => {
-                                if (root.is-srt-file || root.is-complete) {
+                                if (root.is-srt-file || root.is-complete || root.has-srt-ready) {
                                     root.translate-srt-clicked();
                                 } else if (!root.model-ready) {
                                     root.active-view = "models";
