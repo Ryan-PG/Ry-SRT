@@ -4051,7 +4051,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rysrt"
-version = "1.0.6"
+version = "1.0.7"
 dependencies = [
  "clap",
  "image",
@@ -4066,7 +4066,7 @@ dependencies = [
 
 [[package]]
 name = "rysrt-core"
-version = "1.0.6"
+version = "1.0.7"
 dependencies = [
  "cpal",
  "flate2",
@@ -4080,7 +4080,7 @@ dependencies = [
 
 [[package]]
 name = "rysrt-platform"
-version = "1.0.6"
+version = "1.0.7"
 dependencies = [
  "dirs",
  "thiserror 2.0.28",

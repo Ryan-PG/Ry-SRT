@@ -24,6 +24,11 @@
 
 برنامهٔ RySRT اکنون دارای نسخهٔ بومی دسکتاپ و خط فرمان با **Rust + Slint** (`rysrt`) است که مستقیماً از موتور [tinyasr](https://github.com/dkaraush/tinyasr) و مخزن مدل‌های [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (بیش از ۳۸ بستهٔ زبانی آفلاین شامل فارسی و انگلیسی) استفاده می‌کند.
 
+- **امکانات جدید:**
+  - **فرمت‌های خروجی:** انتخاب دقیق بین `SRT`، `TXT` یا هر دو (`SRT + TXT`).
+  - **تبدیل صوت به متن سراسری (Dictation):** کلید میانبر دلخواه با دو حالت **Sticky** و **Hold**، قفل فوکوس روی پنجره مقصد و اجرای پس‌زمینه در **System Tray**.
+  - **پخش و رابط شیشه‌ای:** انیمیشن Drag & Drop، نمایش کاور فایل صوتی همراه با زیرنویس زنده حین پخش و تنظیم شفافیت شیشه‌ای.
+  - **منوی کلیک راست ویندوز:** ثبت خودکار منوی کلیک راست (قابل خاموش/روشن کردن در **Settings → Right-click menu**).
 - **تصاویر برنامه:** [حالت انتخاب‌شده](docs/redesign/screenshots/phase3-selected.png) · [چیدمان فارسی راست‌به‌چپ](docs/redesign/screenshots/phase3-fa-rtl.png) · [پوستهٔ روشن](docs/redesign/screenshots/phase3-light.png) · [کارت فشرده](docs/redesign/screenshots/phase3-compact-card.png)
 - **نمونهٔ خط فرمان (CLI):**
   ```sh
@@ -32,7 +37,7 @@
   rysrt models list --json
   rysrt shell install   # افزودن به منوی راست‌کلیک ویندوز (قابل حذف با: rysrt shell remove)
   ```
-- **حالت قابل حمل و آفلاین:** با قرار دادن پوشهٔ `tinyasr_data/` کنار `rysrt.exe` برنامه به‌صورت قابل حمل اجرا می‌شود؛ در غیر این صورت داده‌ها در `%LOCALAPPDATA%\RySRT` (ویندوز) یا `$XDG_DATA_HOME/RySRT` (لینوکس) ذخیره می‌شوند. پس از دانلود مدل، تبدیل گفتار کاملاً آفلاین است.
+- **حالت قابل حمل و آفلاین:** تنظیمات و مدل‌های دانلودشده در `%LOCALAPPDATA%\RySRT` (ویندوز) یا `$XDG_DATA_HOME/RySRT` (لینوکس) ذخیره می‌شوند تا با آپدیت نسخهٔ پرتابل، نیازی به دانلود مجدد مدل‌ها نباشد. پس از دانلود مدل، تبدیل گفتار کاملاً آفلاین است.
 - **ساخت از سورس و مستندات:** `cargo test --workspace` · `cargo build --release -p rysrt` · [جدول برابری قابلیت‌ها](docs/redesign/parity.md) · [قرارداد CLI](docs/integrations/rysrt-cli.md) · [اندازه‌گیری‌ها](docs/redesign/measurements.md)
 
 ## ویدیوی معرفی

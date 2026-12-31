@@ -18,6 +18,11 @@
 
 RySRT now includes a native **Rust + Slint** desktop & CLI application (`rysrt`) powered directly by [tinyasr](https://github.com/dkaraush/tinyasr) and the [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) model catalog (38+ offline language packs including Persian & English).
 
+- **Highlights:**
+  - **Output formats:** Export `SRT`, `TXT`, or `SRT + TXT`.
+  - **Global Voice Dictation:** Custom hotkey with **Sticky** / **Hold** modes and target window focus lock, plus **System Tray** background mode.
+  - **Media Preview & Glass UI:** Drag-and-drop animation, embedded album art with live captions during playback, and configurable glass opacity.
+  - **Windows Right-Click Menu:** Automatically registers the Explorer context menu (configurable in **Settings → Right-click menu**).
 - **Screenshots:** [Selected](docs/redesign/screenshots/phase3-selected.png) · [Persian RTL](docs/redesign/screenshots/phase3-fa-rtl.png) · [Light theme](docs/redesign/screenshots/phase3-light.png) · [Compact card](docs/redesign/screenshots/phase3-compact-card.png)
 - **CLI & Automation:**
   ```sh
@@ -26,7 +31,7 @@ RySRT now includes a native **Rust + Slint** desktop & CLI application (`rysrt`)
   rysrt models list --json
   rysrt shell install   # Windows per-user Explorer context menu (reversible via: rysrt shell remove)
   ```
-- **Portable & Offline:** Place `tinyasr_data/` next to `rysrt.exe` for portable mode; otherwise settings and models live in `%LOCALAPPDATA%\RySRT` (Windows) or `$XDG_DATA_HOME/RySRT` (Linux). Once a model is downloaded, transcription works 100% offline.
+- **Portable & Offline:** Settings and downloaded models are stored in `%LOCALAPPDATA%\RySRT` (Windows) or `$XDG_DATA_HOME/RySRT` (Linux) so models are shared across portable updates. Once a model is downloaded, transcription works 100% offline.
 - **Developer build & docs:** `cargo test --workspace` · `cargo build --release -p rysrt` · [Parity matrix](docs/redesign/parity.md) · [CLI contract](docs/integrations/rysrt-cli.md) · [Measurements](docs/redesign/measurements.md)
 
 ## Video walkthrough
