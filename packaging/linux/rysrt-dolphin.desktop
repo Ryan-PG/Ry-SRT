@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Service
+MimeType=video/*;audio/*;
+Actions=generate;generate_fa;open;
+X-KDE-Submenu=RySRT
+
+[Desktop Action generate]
+Name=Generate subtitles
+Icon=rysrt
+Exec=rysrt generate %F --compact
+
+[Desktop Action generate_fa]
+Name=Generate Persian subtitles
+Icon=rysrt
+Exec=rysrt generate %F --language fa --compact
+
+[Desktop Action open]
+Name=Open in RySRT
+Icon=rysrt
+Exec=rysrt %F

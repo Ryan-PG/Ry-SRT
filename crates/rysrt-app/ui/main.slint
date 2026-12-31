@@ -1,0 +1,1315 @@
+import { ScrollView, LineEdit, CheckBox } from "std-widgets.slint";
+import "../../../assets/fonts/Vazirmatn-Regular.ttf";
+import "../../../assets/fonts/Vazirmatn-SemiBold.ttf";
+import { Theme, BrandMark } from "theme.slint";
+import { CompactCardWindow, CompactPillWindow } from "compact.slint";
+export { Theme, CompactCardWindow, CompactPillWindow }
+
+export struct ModelItem {
+    id: string,
+    label: string,
+    size-text: string,
+    installed: bool,
+    active: bool,
+}
+
+export component MainWindow inherits Window {
+    title: "RySRT";
+    preferred-width: 520px;
+    preferred-height: 530px;
+    min-width: 460px;
+    min-height: 480px;
+    no-frame: true;
+    background: transparent;
+    default-font-family: is-rtl ? "Vazirmatn" : "Segoe UI";
+
+    // View routing: "home" | "settings" | "models" | "mic"
+    in-out property <string> active-view: "home";
+
+    // State flags
+    in-out property <bool> is-rtl: false;
+    in-out property <bool> dark-mode: true;
+    in-out property <bool> has-file: false;
+    in-out property <bool> model-ready: false;
+    in-out property <bool> is-working: false;
+    in-out property <bool> is-paused: false;
+    in-out property <bool> is-complete: false;
+    in-out property <bool> is-playing: false;
+    in-out property <bool> is-recording: false;
+    in-out property <string> error-message: "";
+
+    // Media & job data
+    in-out property <string> filename: "";
+    in-out property <string> duration-text: "00:00";
+    in-out property <image> preview-image;
+    in-out property <bool> has-preview-image: false;
+    in-out property <[float]> waveform-bars: [
+        0.15, 0.25, 0.18, 0.35, 0.65, 0.85, 0.55, 0.30, 0.45, 0.70,
+        0.40, 0.22, 0.50, 0.90, 0.75, 0.45, 0.30, 0.60, 0.80, 0.50,
+        0.25, 0.40, 0.65, 0.95, 0.70, 0.45, 0.28, 0.55, 0.78, 0.60,
+        0.35, 0.20, 0.48, 0.82, 0.62, 0.38, 0.52, 0.72, 0.42, 0.22,
+        0.30, 0.58, 0.85, 0.65, 0.40, 0.25, 0.45, 0.60, 0.35, 0.18,
+    ];
+    in-out property <string> spoken-language: "Auto";
+    in-out property <[string]> available-languages: ["Auto", "en", "fa"];
+    in-out property <string> translate-to: "Off";
+    in-out property <string> model-id: "en-fa";
+    in-out property <string> model-label: "TinyASR · Offline";
+    in-out property <string> format-label: "SRT";
+    in-out property <[string]> available-formats: ["SRT", "SRT + TXT"];
+
+    // Working progress
+    in-out property <string> stage-text: "Transcribing";
+    in-out property <int> progress-percent: 0;
+    in-out property <float> progress-value: 0.0;
+    in-out property <string> eta-text: "";
+    in-out property <int> queue-count: 0;
+    in-out property <string> output-summary: "";
+
+    // Models view
+    in-out property <[ModelItem]> model-items: [];
+    in-out property <bool> model-downloading: false;
+    in-out property <float> model-download-progress: 0.0;
+    in-out property <string> model-download-status: "";
+
+    // Mic view
+    in-out property <string> mic-timer: "00:00:00";
+    in-out property <float> mic-level: 0.0;
+    in-out property <string> mic-transcript: "";
+    in-out property <int> mic-cues-count: 0;
+
+    // Settings values
+    in-out property <string> setting-ui-lang: "en";
+    in-out property <string> setting-theme: "dark";
+    in-out property <bool> setting-reduced-motion: false;
+    in-out property <int> setting-threads: 2;
+    in-out property <int> setting-beam: 4;
+    in-out property <bool> setting-low-cpu: false;
+    in-out property <string> setting-compact-mode: "auto";
+    in-out property <string> setting-output-folder: "";
+    in-out property <string> setting-preview-srt: "1\n00:00:00,000 --> 00:00:02,100\nHello! Preview subtitle.";
+
+    // Localized labels
+    in-out property <string> lbl-spoken: "Spoken language";
+    in-out property <string> lbl-translate: "Translate to";
+    in-out property <string> lbl-generate: "Generate subtitles";
+    in-out property <string> lbl-drop: "Drop video or audio here, or click to browse";
+    in-out property <string> lbl-record-mic: "Record microphone";
+    in-out property <string> lbl-open-sub: "Open subtitle";
+    in-out property <string> lbl-open-folder: "Open folder";
+    in-out property <string> lbl-new-file: "New file";
+    in-out property <string> lbl-retry: "Retry";
+    in-out property <string> lbl-back: "Back";
+    in-out property <string> lbl-settings: "Settings";
+    in-out property <string> lbl-models: "Models (TinyASR)";
+    in-out property <string> lbl-mic: "Live Microphone";
+    in-out property <string> lbl-download: "Download";
+    in-out property <string> lbl-delete: "Delete";
+    in-out property <string> lbl-installed: "Installed";
+    in-out property <string> lbl-import-model: "Import .tzf…";
+    in-out property <string> lbl-cancel: "Cancel";
+    in-out property <string> lbl-reset: "Reset defaults";
+
+    // Callbacks
+    callback minimize-clicked();
+    callback close-clicked();
+    callback drag-window(length, length);
+    callback browse-clicked();
+    callback generate-clicked();
+    callback play-clicked();
+    callback pause-resume-clicked();
+    callback stop-clicked();
+    callback popout-compact-clicked();
+    callback open-subtitle-clicked();
+    callback open-folder-clicked();
+    callback new-file-clicked();
+    callback select-language(string);
+    callback select-format(string);
+    callback download-model-clicked(string);
+    callback delete-model-clicked(string);
+    callback activate-model-clicked(string);
+    callback import-model-clicked();
+    callback cancel-model-download();
+    callback toggle-mic-clicked();
+    callback save-mic-srt-clicked();
+    callback save-mic-txt-clicked();
+    callback change-ui-lang(string);
+    callback change-theme(string);
+    callback change-threads(int);
+    callback change-beam(int);
+    callback change-low-cpu(bool);
+    callback change-compact-mode(string);
+    callback browse-output-folder();
+    callback reset-settings-clicked();
+
+    // Sync Theme.dark
+    changed dark-mode => {
+        Theme.dark = root.dark-mode;
+    }
+
+    // Popups
+    lang-popup := PopupWindow {
+        x: 20px;
+        y: 356px;
+        width: 226px;
+        Rectangle {
+            background: Theme.card-bg;
+            border-width: 1px;
+            border-color: Theme.card-border;
+            border-radius: 10px;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                for lang in root.available-languages : Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: lta.has-hover ? Theme.hover-bg : transparent;
+                    Text {
+                        x: 10px;
+                        text: lang;
+                        color: Theme.text-primary;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                    }
+                    lta := TouchArea {
+                        clicked => {
+                            root.select-language(lang);
+                            lang-popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    format-popup := PopupWindow {
+        x: root.width - 122px;
+        y: 398px;
+        width: 102px;
+        Rectangle {
+            background: Theme.card-bg;
+            border-width: 1px;
+            border-color: Theme.card-border;
+            border-radius: 10px;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                for fmt in root.available-formats : Rectangle {
+                    height: 30px;
+                    border-radius: 6px;
+                    background: fta.has-hover ? Theme.hover-bg : transparent;
+                    Text {
+                        x: 10px;
+                        text: fmt;
+                        color: Theme.text-primary;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                    }
+                    fta := TouchArea {
+                        clicked => {
+                            root.select-format(fmt);
+                            format-popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.modifiers.control && (event.text == "o" || event.text == "O")) {
+                root.browse-clicked();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "r" || event.text == "R")) {
+                root.active-view = "mic";
+                root.toggle-mic-clicked();
+                return accept;
+            }
+            if (event.modifiers.control && event.text == ",") {
+                root.active-view = root.active-view == "settings" ? "home" : "settings";
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                if (root.active-view != "home") {
+                    root.active-view = "home";
+                }
+                return accept;
+            }
+            if (event.text == " " && root.active-view == "home" && root.has-file && !root.is-working) {
+                root.play-clicked();
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: 22px;
+            background: Theme.window-bg;
+            border-width: 1px;
+            border-color: Theme.window-border;
+            clip: true;
+
+            VerticalLayout {
+                padding: 0px;
+                spacing: 0px;
+
+                // Header
+                Rectangle {
+                    height: 50px;
+                    background: transparent;
+
+                    TouchArea {
+                        moved => {
+                            if (self.pressed) {
+                                root.drag-window(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 16px;
+                        alignment: space-between;
+
+                        // Brand or Back button
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+
+                            if root.active-view != "home" : Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 8px;
+                                background: back-ta.has-hover ? Theme.hover-bg : transparent;
+                                Path {
+                                    width: 14px; height: 14px; x: 7px; y: 7px;
+                                    stroke: Theme.text-primary; stroke-width: 1.8px; fill: transparent;
+                                    viewbox-width: 24; viewbox-height: 24;
+                                    commands: "M15 18l-6-6 6-6";
+                                }
+                                back-ta := TouchArea {
+                                    accessible-role: button;
+                                    accessible-label: root.lbl-back;
+                                    clicked => { root.active-view = "home"; }
+                                }
+                            }
+
+                            BrandMark { y: (parent.height - self.height) / 2; }
+
+                            Text {
+                                text: root.active-view == "settings" ? root.lbl-settings
+                                    : root.active-view == "models" ? root.lbl-models
+                                    : root.active-view == "mic" ? root.lbl-mic
+                                    : "RySRT";
+                                color: Theme.text-primary;
+                                font-size: 15px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // Window controls
+                        HorizontalLayout {
+                            spacing: 4px;
+                            alignment: end;
+
+                            // Mic quick toggle
+                            Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 8px;
+                                background: root.active-view == "mic" ? Theme.hover-bg : (mic-ta.has-hover ? Theme.hover-bg : transparent);
+                                Path {
+                                    width: 15px; height: 15px; x: 6.5px; y: 6.5px;
+                                    stroke: root.is-recording ? Theme.error-red : Theme.text-secondary;
+                                    stroke-width: 1.7px; fill: transparent;
+                                    viewbox-width: 24; viewbox-height: 24;
+                                    commands: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3";
+                                }
+                                mic-ta := TouchArea {
+                                    accessible-role: button;
+                                    accessible-label: root.lbl-record-mic;
+                                    clicked => {
+                                        root.active-view = root.active-view == "mic" ? "home" : "mic";
+                                    }
+                                }
+                            }
+
+                            // Settings
+                            Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 8px;
+                                background: root.active-view == "settings" ? Theme.hover-bg : (settings-ta.has-hover ? Theme.hover-bg : transparent);
+                                Path {
+                                    width: 16px; height: 16px; x: 6px; y: 6px;
+                                    stroke: Theme.text-secondary; stroke-width: 1.6px; fill: transparent;
+                                    viewbox-width: 24; viewbox-height: 24;
+                                    commands: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-2.1a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V19a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H5a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H11a1.6 1.6 0 0 0 1-1.5V5a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V11a1.6 1.6 0 0 0 1.5 1H19a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z";
+                                }
+                                settings-ta := TouchArea {
+                                    accessible-role: button;
+                                    accessible-label: root.lbl-settings;
+                                    clicked => {
+                                        root.active-view = root.active-view == "settings" ? "home" : "settings";
+                                    }
+                                }
+                            }
+
+                            // Minimize
+                            Rectangle {
+                                width: 28px; height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 8px;
+                                background: min-ta.has-hover ? Theme.hover-bg : transparent;
+                                Rectangle { width: 10px; height: 1.5px; x: 9px; y: 14px; background: Theme.text-secondary; }
+                                min-ta := TouchArea {
+                                    accessible-role: button;
+                                    accessible-label: "Minimize";
+                                    clicked => { root.minimize-clicked(); }
+                                }
+                            }
+
+                            // Close
+                            Rectangle {
+                                width: 28px; height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 8px;
+                                background: close-ta.has-hover ? #3b2a2c : transparent;
+                                Path {
+                                    width: 12px; height: 12px; x: 8px; y: 8px;
+                                    stroke: close-ta.has-hover ? #ffb4ab : Theme.text-secondary;
+                                    stroke-width: 1.7px;
+                                    viewbox-width: 12; viewbox-height: 12;
+                                    commands: "M2 2 L10 10 M10 2 L2 10";
+                                }
+                                close-ta := TouchArea {
+                                    accessible-role: button;
+                                    accessible-label: "Close";
+                                    clicked => { root.close-clicked(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Divider
+                Rectangle { height: 1px; background: Theme.divider; }
+
+                // ================= HOME VIEW =================
+                if root.active-view == "home" : VerticalLayout {
+                    vertical-stretch: 1;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    padding-top: 12px;
+                    padding-bottom: 18px;
+                    spacing: 12px;
+
+                    // Media Preview Card
+                    Rectangle {
+                        vertical-stretch: 1;
+                        min-height: 220px;
+                        border-radius: 14px;
+                        background: Theme.card-bg;
+                        border-width: root.has-file ? 0px : 1px;
+                        border-color: Theme.card-border;
+                        clip: true;
+
+                        if root.has-file && root.has-preview-image : Image {
+                            source: root.preview-image;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
+                        }
+
+                        if root.has-file && !root.has-preview-image : Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            background: Theme.dark
+                                ? @linear-gradient(155deg, #2d3340 0%, #23262f 55%, #191b22 100%)
+                                : @linear-gradient(155deg, #e7ebf3 0%, #dde2ec 55%, #cfd6e3 100%);
+                        }
+
+                        // Bottom gradient fade when file selected
+                        if root.has-file : Rectangle {
+                            y: parent.height - 115px;
+                            height: 115px;
+                            width: 100%;
+                            background: Theme.dark
+                                ? @linear-gradient(180deg, rgba(20, 21, 26, 0.0) 0%, rgba(20, 21, 26, 0.88) 70%, rgba(20, 21, 26, 0.96) 100%)
+                                : @linear-gradient(180deg, rgba(240, 242, 246, 0.0) 0%, rgba(240, 242, 246, 0.92) 70%, rgba(240, 242, 246, 0.98) 100%);
+                        }
+
+                        // EMPTY STATE
+                        if !root.has-file : VerticalLayout {
+                            alignment: center;
+                            spacing: 12px;
+                            padding: 20px;
+
+                            Rectangle {
+                                width: 48px; height: 48px;
+                                x: (parent.width - self.width) / 2;
+                                border-radius: 24px;
+                                background: Theme.hover-bg;
+                                Path {
+                                    width: 22px; height: 22px; x: 13px; y: 13px;
+                                    stroke: Theme.accent; stroke-width: 1.8px; fill: transparent;
+                                    viewbox-width: 24; viewbox-height: 24;
+                                    commands: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12";
+                                }
+                            }
+
+                            Text {
+                                text: root.lbl-drop;
+                                color: Theme.text-secondary;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 10px;
+
+                                Rectangle {
+                                    height: 30px;
+                                    border-radius: 8px;
+                                    background: Theme.hover-bg;
+                                    border-width: 1px;
+                                    border-color: Theme.card-border;
+                                    HorizontalLayout {
+                                        padding-left: 12px; padding-right: 12px;
+                                        Text {
+                                            text: root.lbl-record-mic;
+                                            color: Theme.text-primary;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    TouchArea {
+                                        clicked => { root.active-view = "mic"; }
+                                    }
+                                }
+                            }
+                        }
+
+                        if !root.has-file : TouchArea {
+                            y: 0px;
+                            height: parent.height - 54px;
+                            width: 100%;
+                            accessible-role: button;
+                            accessible-label: root.lbl-drop;
+                            clicked => { root.browse-clicked(); }
+                        }
+
+                        // SELECTED / WORKING / COMPLETE OVERLAY
+                        if root.has-file : VerticalLayout {
+                            y: parent.height - 76px;
+                            height: 76px;
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            padding-bottom: 10px;
+                            spacing: 8px;
+
+                            HorizontalLayout {
+                                height: 30px;
+                                alignment: space-between;
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+
+                                    Rectangle {
+                                        width: 28px; height: 28px; y: 1px;
+                                        border-radius: 14px;
+                                        background: play-ta.has-hover ? #ffffff : #eceef2;
+                                        if !root.is-playing : Path {
+                                            width: 10px; height: 12px; x: 10px; y: 8px;
+                                            fill: #1e1f24; viewbox-width: 10; viewbox-height: 12;
+                                            commands: "M1 1 L9 6 L1 11 Z";
+                                        }
+                                        if root.is-playing : HorizontalLayout {
+                                            padding-left: 9px; padding-top: 8px; spacing: 3px;
+                                            Rectangle { width: 3px; height: 12px; border-radius: 1px; background: #1e1f24; }
+                                            Rectangle { width: 3px; height: 12px; border-radius: 1px; background: #1e1f24; }
+                                        }
+                                        play-ta := TouchArea {
+                                            accessible-role: button;
+                                            accessible-label: "Play preview";
+                                            clicked => { root.play-clicked(); }
+                                        }
+                                    }
+
+                                    Text {
+                                        text: root.filename;
+                                        color: Theme.text-primary;
+                                        font-size: 13.5px;
+                                        font-weight: 500;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    Rectangle { width: 1px; height: 14px; y: 8px; background: #5c606d; }
+
+                                    Text {
+                                        text: root.duration-text;
+                                        color: Theme.text-secondary;
+                                        font-size: 13px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 28px; height: 28px; border-radius: 8px;
+                                    background: rep-ta.has-hover ? rgba(255,255,255,0.12) : transparent;
+                                    Path {
+                                        width: 16px; height: 14px; x: 6px; y: 7px;
+                                        stroke: Theme.text-secondary; stroke-width: 1.6px; fill: transparent;
+                                        viewbox-width: 24; viewbox-height: 20;
+                                        commands: "M17 2l4 4-4 4 M3 10V8a2 2 0 0 1 2-2h16 M7 18l-4-4 4-4 M21 10v2a2 2 0 0 1-2 2H3";
+                                    }
+                                    rep-ta := TouchArea {
+                                        enabled: !root.is-working;
+                                        accessible-role: button;
+                                        accessible-label: "Replace file";
+                                        clicked => { root.browse-clicked(); }
+                                    }
+                                }
+                            }
+
+                            // Waveform or Working Progress Track
+                            if !root.is-working && !root.is-complete : HorizontalLayout {
+                                height: 24px;
+                                spacing: 4px;
+                                alignment: center;
+
+                                for ratio[idx] in root.waveform-bars : Rectangle {
+                                    width: 2.5px;
+                                    height: max(3px, 22px * ratio);
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 1.25px;
+                                    background: Theme.accent;
+                                    opacity: (idx < 4 || idx > 45) ? 0.55 : 0.92;
+                                }
+                            }
+
+                            if root.is-working : VerticalLayout {
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text {
+                                        text: root.stage-text + (root.eta-text != "" ? " · " + root.eta-text : "");
+                                        color: Theme.text-secondary;
+                                        font-size: 11.5px;
+                                    }
+                                    Text {
+                                        text: root.progress-percent + "%";
+                                        color: Theme.accent;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                    }
+                                }
+                                Rectangle {
+                                    height: 5px;
+                                    border-radius: 2.5px;
+                                    background: Theme.card-border;
+                                    clip: true;
+                                    Rectangle {
+                                        x: 0px;
+                                        y: 0px;
+                                        height: 100%;
+                                        width: parent.width * clamp(root.progress-value, 0.0, 1.0);
+                                        border-radius: 2.5px;
+                                        background: Theme.accent;
+                                        animate width { duration: Theme.anim; }
+                                    }
+                                }
+                            }
+
+                            if root.is-complete && !root.is-working : HorizontalLayout {
+                                spacing: 8px;
+                                alignment: space-between;
+                                Text {
+                                    text: root.output-summary;
+                                    color: Theme.ready-green;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Rectangle {
+                                        height: 24px; border-radius: 6px; background: Theme.hover-bg;
+                                        HorizontalLayout {
+                                            padding-left: 8px; padding-right: 8px;
+                                            Text { text: root.lbl-open-sub; color: Theme.text-primary; font-size: 11.5px; vertical-alignment: center; }
+                                        }
+                                        TouchArea { clicked => { root.open-subtitle-clicked(); } }
+                                    }
+                                    Rectangle {
+                                        height: 24px; border-radius: 6px; background: Theme.hover-bg;
+                                        HorizontalLayout {
+                                            padding-left: 8px; padding-right: 8px;
+                                            Text { text: root.lbl-open-folder; color: Theme.text-primary; font-size: 11.5px; vertical-alignment: center; }
+                                        }
+                                        TouchArea { clicked => { root.open-folder-clicked(); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Error banner if present
+                    if root.error-message != "" : Rectangle {
+                        height: 34px;
+                        border-radius: 9px;
+                        background: Theme.error-bg;
+                        HorizontalLayout {
+                            padding-left: 12px; padding-right: 10px;
+                            alignment: space-between;
+                            Text {
+                                text: root.error-message;
+                                color: Theme.error-red;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                height: 22px; border-radius: 6px; background: Theme.hover-bg;
+                                HorizontalLayout {
+                                    padding-left: 8px; padding-right: 8px;
+                                    Text { text: root.lbl-retry; color: Theme.text-primary; font-size: 11px; vertical-alignment: center; }
+                                }
+                                TouchArea { clicked => { root.generate-clicked(); } }
+                            }
+                        }
+                    }
+
+                    // Language Row (Spoken language -> Translate to)
+                    HorizontalLayout {
+                        spacing: 10px;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 5px;
+                            Text {
+                                text: root.is-rtl ? root.lbl-translate : root.lbl-spoken;
+                                color: Theme.text-muted;
+                                font-size: 11.5px;
+                                horizontal-alignment: root.is-rtl ? right : left;
+                            }
+                            Rectangle {
+                                height: 34px;
+                                border-radius: 9px;
+                                background: root.is-rtl ? Theme.card-bg-muted : (lang-dd-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
+                                border-width: 1px;
+                                border-color: Theme.card-border;
+                                opacity: root.is-rtl ? 0.72 : 1.0;
+
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    alignment: space-between;
+                                    Text {
+                                        text: root.is-rtl ? root.translate-to : root.spoken-language;
+                                        color: Theme.text-primary;
+                                        font-size: 13px;
+                                        vertical-alignment: center;
+                                    }
+                                    Path {
+                                        width: 10px; height: 6px;
+                                        y: (parent.height - self.height) / 2;
+                                        stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
+                                        viewbox-width: 10; viewbox-height: 6;
+                                        commands: "M1 1 L5 5 L9 1";
+                                    }
+                                }
+                                lang-dd-ta := TouchArea {
+                                    enabled: !root.is-rtl && !root.is-working;
+                                    clicked => { lang-popup.show(); }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            width: 22px;
+                            Rectangle { height: 20px; background: transparent; }
+                            Text {
+                                text: root.is-rtl ? "←" : "→";
+                                color: Theme.text-muted;
+                                font-size: 14px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                height: 34px;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 5px;
+                            Text {
+                                text: root.is-rtl ? root.lbl-spoken : root.lbl-translate;
+                                color: Theme.text-muted;
+                                font-size: 11.5px;
+                                horizontal-alignment: root.is-rtl ? right : left;
+                            }
+                            Rectangle {
+                                height: 34px;
+                                border-radius: 9px;
+                                background: root.is-rtl ? (rtl-lang-ta.has-hover ? Theme.hover-bg : Theme.card-bg) : Theme.card-bg-muted;
+                                border-width: 1px;
+                                border-color: Theme.card-border;
+                                opacity: root.is-rtl ? 1.0 : 0.72;
+
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    alignment: space-between;
+                                    Text {
+                                        text: root.is-rtl ? root.spoken-language : root.translate-to;
+                                        color: Theme.text-secondary;
+                                        font-size: 13px;
+                                        vertical-alignment: center;
+                                    }
+                                    Path {
+                                        width: 10px; height: 6px;
+                                        y: (parent.height - self.height) / 2;
+                                        stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
+                                        viewbox-width: 10; viewbox-height: 6;
+                                        commands: "M1 1 L5 5 L9 1";
+                                    }
+                                }
+                                rtl-lang-ta := TouchArea {
+                                    enabled: root.is-rtl && !root.is-working;
+                                    clicked => { lang-popup.show(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Model & Format Row
+                    HorizontalLayout {
+                        spacing: 10px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 34px;
+                            border-radius: 9px;
+                            background: model-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px;
+                                alignment: space-between;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle {
+                                        width: 7px; height: 7px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 3.5px;
+                                        background: root.model-ready ? Theme.ready-green : Theme.warn-amber;
+                                    }
+                                    Text {
+                                        text: root.model-label;
+                                        color: Theme.text-primary;
+                                        font-size: 12.5px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                Path {
+                                    width: 10px; height: 6px;
+                                    y: (parent.height - self.height) / 2;
+                                    stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
+                                    viewbox-width: 10; viewbox-height: 6;
+                                    commands: "M1 1 L5 5 L9 1";
+                                }
+                            }
+                            model-ta := TouchArea {
+                                accessible-role: button;
+                                accessible-label: root.lbl-models;
+                                clicked => { root.active-view = "models"; }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 96px;
+                            height: 34px;
+                            border-radius: 9px;
+                            background: fmt-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px;
+                                alignment: space-between;
+                                Text {
+                                    text: root.format-label;
+                                    color: Theme.text-primary;
+                                    font-size: 12.5px;
+                                    vertical-alignment: center;
+                                }
+                                Path {
+                                    width: 10px; height: 6px;
+                                    y: (parent.height - self.height) / 2;
+                                    stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
+                                    viewbox-width: 10; viewbox-height: 6;
+                                    commands: "M1 1 L5 5 L9 1";
+                                }
+                            }
+                            fmt-ta := TouchArea {
+                                enabled: !root.is-working;
+                                clicked => { format-popup.show(); }
+                            }
+                        }
+                    }
+
+                    // Primary Action Row
+                    if !root.is-working : Rectangle {
+                        height: 46px;
+                        border-radius: 12px;
+                        background: gen-ta.pressed ? Theme.accent-pressed : (gen-ta.has-hover ? Theme.accent-hover : Theme.accent);
+                        opacity: (root.has-file && root.model-ready) ? 1.0 : 0.45;
+                        animate background { duration: Theme.anim; }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+                            Path {
+                                width: 16px; height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                stroke: Theme.accent-text; stroke-width: 1.7px; fill: transparent;
+                                viewbox-width: 24; viewbox-height: 20;
+                                commands: "M3 3h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-5 3V5a2 2 0 0 1 2-2Z M7 9h6 M15 9h2 M7 13h4 M13 13h4";
+                            }
+                            Text {
+                                text: root.model-ready ? root.lbl-generate : root.model-label;
+                                color: Theme.accent-text;
+                                font-size: 14px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                        gen-ta := TouchArea {
+                            enabled: root.has-file || !root.model-ready;
+                            accessible-role: button;
+                            accessible-label: root.lbl-generate;
+                            clicked => {
+                                if (!root.model-ready) {
+                                    root.active-view = "models";
+                                } else if (root.has-file) {
+                                    root.generate-clicked();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.is-working : HorizontalLayout {
+                        height: 46px;
+                        spacing: 10px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 12px;
+                            background: Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+                            Text {
+                                text: root.is-paused ? "Resume" : "Pause";
+                                color: Theme.text-primary;
+                                font-size: 13.5px;
+                                font-weight: 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { clicked => { root.pause-resume-clicked(); } }
+                        }
+
+                        Rectangle {
+                            width: 100px;
+                            border-radius: 12px;
+                            background: Theme.error-bg;
+                            Text {
+                                text: root.lbl-cancel;
+                                color: Theme.error-red;
+                                font-size: 13.5px;
+                                font-weight: 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { clicked => { root.stop-clicked(); } }
+                        }
+
+                        Rectangle {
+                            width: 46px;
+                            border-radius: 12px;
+                            background: Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+                            Path {
+                                width: 16px; height: 16px; x: 15px; y: 15px;
+                                stroke: Theme.text-primary; stroke-width: 1.6px; fill: transparent;
+                                viewbox-width: 24; viewbox-height: 24;
+                                commands: "M15 3h6v6 M10 14L21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
+                            }
+                            TouchArea {
+                                accessible-role: button;
+                                accessible-label: "Compact view";
+                                clicked => { root.popout-compact-clicked(); }
+                            }
+                        }
+                    }
+                }
+
+                // ================= MODELS / SETUP VIEW =================
+                if root.active-view == "models" : VerticalLayout {
+                    vertical-stretch: 1;
+                    padding: 18px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: "TelegramMessenger/TinyASR";
+                            color: Theme.text-muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            height: 28px; border-radius: 8px; background: Theme.card-bg;
+                            border-width: 1px; border-color: Theme.card-border;
+                            HorizontalLayout {
+                                padding-left: 10px; padding-right: 10px;
+                                Text { text: root.lbl-import-model; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                            }
+                            TouchArea { clicked => { root.import-model-clicked(); } }
+                        }
+                    }
+
+                    if root.model-downloading : Rectangle {
+                        height: 46px;
+                        border-radius: 10px;
+                        background: Theme.card-bg;
+                        border-width: 1px;
+                        border-color: Theme.card-border;
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: root.model-download-status; color: Theme.text-primary; font-size: 12px; }
+                                Text {
+                                    text: root.lbl-cancel;
+                                    color: Theme.error-red;
+                                    font-size: 11.5px;
+                                    TouchArea { clicked => { root.cancel-model-download(); } }
+                                }
+                            }
+                            Rectangle {
+                                height: 4px; border-radius: 2px; background: Theme.card-border;
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    height: 100%;
+                                    width: parent.width * clamp(root.model-download-progress, 0.0, 1.0);
+                                    border-radius: 2px;
+                                    background: Theme.accent;
+                                }
+                            }
+                        }
+                    }
+
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 8px;
+                            for item in root.model-items : Rectangle {
+                                height: 54px;
+                                border-radius: 10px;
+                                background: Theme.card-bg;
+                                border-width: 1px;
+                                border-color: item.active ? Theme.accent : Theme.card-border;
+
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    alignment: space-between;
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 2px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Text { text: item.id; color: Theme.text-primary; font-size: 13px; font-weight: 600; }
+                                            Text { text: item.size-text; color: item.installed ? Theme.ready-green : Theme.text-muted; font-size: 11.5px; vertical-alignment: center; }
+                                        }
+                                        Text { text: item.label; color: Theme.text-muted; font-size: 11.5px; }
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        if item.installed && !item.active : Rectangle {
+                                            height: 28px;
+                                            y: (parent.height - self.height) / 2;
+                                            border-radius: 7px; background: Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text { text: "Use"; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { root.activate-model-clicked(item.id); } }
+                                        }
+                                        Rectangle {
+                                            height: 28px;
+                                            y: (parent.height - self.height) / 2;
+                                            border-radius: 7px;
+                                            background: item.installed ? Theme.error-bg : Theme.accent;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text {
+                                                    text: item.installed ? root.lbl-delete : root.lbl-download;
+                                                    color: item.installed ? Theme.error-red : Theme.accent-text;
+                                                    font-size: 12px;
+                                                    font-weight: 600;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                            TouchArea {
+                                                enabled: !root.model-downloading;
+                                                clicked => {
+                                                    if (item.installed) {
+                                                        root.delete-model-clicked(item.id);
+                                                    } else {
+                                                        root.download-model-clicked(item.id);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ================= LIVE MICROPHONE VIEW =================
+                if root.active-view == "mic" : VerticalLayout {
+                    vertical-stretch: 1;
+                    padding: 18px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: root.mic-timer; color: Theme.text-primary; font-size: 20px; font-weight: 600; }
+                        Text { text: root.mic-cues-count + " cues"; color: Theme.text-muted; font-size: 12.5px; vertical-alignment: center; }
+                    }
+
+                    Rectangle {
+                        height: 6px; border-radius: 3px; background: Theme.card-border;
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            height: 100%;
+                            width: parent.width * clamp(root.mic-level, 0.0, 1.0);
+                            border-radius: 3px;
+                            background: Theme.accent;
+                        }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        border-radius: 12px;
+                        background: Theme.card-bg;
+                        border-width: 1px;
+                        border-color: Theme.card-border;
+                        ScrollView {
+                            Text {
+                                text: root.mic-transcript == "" ? "Press Ctrl+R or Start to record from microphone…" : root.mic-transcript;
+                                color: root.mic-transcript == "" ? Theme.text-muted : Theme.text-primary;
+                                font-size: 13.5px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        height: 44px;
+                        spacing: 10px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 12px;
+                            background: root.is-recording ? Theme.error-bg : Theme.accent;
+                            Text {
+                                text: root.is-recording ? "Stop & finalize" : "Start recording";
+                                color: root.is-recording ? Theme.error-red : Theme.accent-text;
+                                font-size: 13.5px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { clicked => { root.toggle-mic-clicked(); } }
+                        }
+                        Rectangle {
+                            width: 90px; border-radius: 12px; background: Theme.card-bg;
+                            border-width: 1px; border-color: Theme.card-border;
+                            Text { text: "Save SRT"; color: Theme.text-primary; font-size: 12.5px; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { clicked => { root.save-mic-srt-clicked(); } }
+                        }
+                    }
+                }
+
+                // ================= SETTINGS VIEW =================
+                if root.active-view == "settings" : ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 12px;
+
+                        // Language & Theme
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 10px;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: root.lbl-ui-lang == "" ? "Language" : root.lbl-ui-lang; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: root.setting-ui-lang == "en" ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text { text: "English"; color: root.setting-ui-lang == "en" ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { root.change-ui-lang("en"); } }
+                                        }
+                                        Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: root.setting-ui-lang == "fa" ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text { text: "فارسی"; color: root.setting-ui-lang == "fa" ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { root.change-ui-lang("fa"); } }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "Theme"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for t in ["dark", "light", "system"] : Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: root.setting-theme == t ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text { text: t; color: root.setting-theme == t ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { root.change-theme(t); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Engine & Performance
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 10px;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "CPU threads"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for th in [1, 2, 4, 8] : Rectangle {
+                                            width: 32px; height: 28px; border-radius: 7px;
+                                            background: root.setting-threads == th ? Theme.accent : Theme.hover-bg;
+                                            Text { text: th; color: root.setting-threads == th ? Theme.accent-text : Theme.text-primary; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                                            TouchArea { clicked => { root.change-threads(th); } }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "Beam width"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for bm in [1, 4] : Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: root.setting-beam == bm ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text { text: bm == 1 ? "1 · fast" : "4 · accurate"; color: root.setting-beam == bm ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { root.change-beam(bm); } }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "Compact mode"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for cm in ["auto", "always", "off"] : Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: root.setting-compact-mode == cm ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text { text: cm; color: root.setting-compact-mode == cm ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { root.change-compact-mode(cm); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Subtitle Preview & Reset
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 8px;
+                                Text { text: root.setting-preview-srt; color: Theme.text-secondary; font-size: 12px; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    alignment: end;
+                                    Rectangle {
+                                        height: 30px; border-radius: 8px; background: Theme.hover-bg;
+                                        HorizontalLayout {
+                                            padding-left: 12px; padding-right: 12px;
+                                            Text { text: root.lbl-reset; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                        }
+                                        TouchArea { clicked => { root.reset-settings-clicked(); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    in-out property <string> lbl-ui-lang: "Interface language";
+}

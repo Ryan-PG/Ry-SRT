@@ -1,0 +1,280 @@
+import { Theme, BrandMark } from "theme.slint";
+
+export component CompactCardWindow inherits Window {
+    title: "RySRT Progress";
+    width: 306px;
+    height: 172px;
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+
+    in-out property <bool> is-rtl: false;
+    in-out property <string> filename: "Forest.mkv";
+    in-out property <string> stage-text: "Transcribing";
+    in-out property <int> percent: 68;
+    in-out property <float> progress: 0.68;
+    in-out property <string> eta-text: "02:34 left";
+    in-out property <bool> is-paused: false;
+    in-out property <bool> can-pause: true;
+
+    callback open-main-clicked();
+    callback pause-resume-clicked();
+    callback stop-clicked();
+    callback collapse-clicked();
+    callback drag-window(length, length);
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 18px;
+        background: Theme.window-bg;
+        border-width: 1px;
+        border-color: Theme.window-border;
+        clip: true;
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+
+            // Header row
+            HorizontalLayout {
+                height: 24px;
+                alignment: space-between;
+
+                TouchArea {
+                    horizontal-stretch: 1;
+                    moved => {
+                        if (self.pressed) {
+                            root.drag-window(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        BrandMark { y: (parent.height - self.height) / 2; }
+                        Text {
+                            text: "RySRT";
+                            color: Theme.text-primary;
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    // Collapse to pill
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 6px;
+                        background: min-ta.has-hover ? Theme.hover-bg : transparent;
+                        Rectangle { width: 10px; height: 1.5px; x: 7px; y: 12px; background: Theme.text-muted; }
+                        min-ta := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Collapse to pill";
+                            clicked => { root.collapse-clicked(); }
+                        }
+                    }
+                    // Open main window
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 6px;
+                        background: open-ta.has-hover ? Theme.hover-bg : transparent;
+                        Path {
+                            width: 14px;
+                            height: 14px;
+                            x: 5px;
+                            y: 5px;
+                            stroke: Theme.text-muted;
+                            stroke-width: 1.6px;
+                            fill: transparent;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: "M15 3h6v6 M10 14L21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
+                        }
+                        open-ta := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Open main window";
+                            clicked => { root.open-main-clicked(); }
+                        }
+                    }
+                }
+            }
+
+            // Filename
+            Text {
+                text: root.filename;
+                color: Theme.text-primary;
+                font-size: 14px;
+                font-weight: 500;
+                overflow: elide;
+                horizontal-alignment: root.is-rtl ? right : left;
+            }
+
+            // Stage + Percentage
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: root.stage-text;
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                }
+                Text {
+                    text: root.percent + "%";
+                    color: Theme.text-primary;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                }
+            }
+
+            // Thin peach progress track
+            Rectangle {
+                height: 5px;
+                border-radius: 2.5px;
+                background: Theme.card-border;
+                clip: true;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    height: 100%;
+                    width: parent.width * clamp(root.progress, 0.0, 1.0);
+                    border-radius: 2.5px;
+                    background: Theme.accent;
+                    animate width { duration: Theme.anim; }
+                }
+            }
+
+            // ETA + Pause / Stop buttons
+            HorizontalLayout {
+                height: 30px;
+                alignment: space-between;
+
+                Text {
+                    text: root.eta-text;
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    // Pause / Resume
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: p-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                        border-width: 1px;
+                        border-color: Theme.card-border;
+                        opacity: root.can-pause ? 1.0 : 0.45;
+
+                        if !root.is-paused : HorizontalLayout {
+                            padding-left: 9px;
+                            padding-top: 8px;
+                            spacing: 3px;
+                            Rectangle { width: 2.5px; height: 10px; border-radius: 1px; background: Theme.text-primary; }
+                            Rectangle { width: 2.5px; height: 10px; border-radius: 1px; background: Theme.text-primary; }
+                        }
+                        if root.is-paused : Path {
+                            width: 10px; height: 10px; x: 10px; y: 9px;
+                            fill: Theme.text-primary;
+                            viewbox-width: 10; viewbox-height: 10;
+                            commands: "M1 1 L9 5 L1 9 Z";
+                        }
+
+                        p-ta := TouchArea {
+                            enabled: root.can-pause;
+                            accessible-role: button;
+                            accessible-label: root.is-paused ? "Resume" : "Pause";
+                            clicked => { root.pause-resume-clicked(); }
+                        }
+                    }
+
+                    // Stop
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: s-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                        border-width: 1px;
+                        border-color: Theme.card-border;
+
+                        Rectangle {
+                            width: 9px;
+                            height: 9px;
+                            x: 9.5px;
+                            y: 9.5px;
+                            border-radius: 2px;
+                            background: Theme.text-primary;
+                        }
+
+                        s-ta := TouchArea {
+                            accessible-role: button;
+                            accessible-label: "Stop";
+                            clicked => { root.stop-clicked(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component CompactPillWindow inherits Window {
+    title: "RySRT";
+    width: 106px;
+    height: 38px;
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+
+    in-out property <int> percent: 68;
+    callback expand-clicked();
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 19px;
+        background: pill-ta.has-hover ? Theme.hover-bg : Theme.window-bg;
+        border-width: 1px;
+        border-color: Theme.window-border;
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            alignment: center;
+
+            // Mini peach waveform
+            HorizontalLayout {
+                spacing: 2px;
+                y: (parent.height - 14px) / 2;
+                height: 14px;
+                Rectangle { width: 2px; height: 6px; y: 4px; border-radius: 1px; background: Theme.accent; }
+                Rectangle { width: 2px; height: 12px; y: 1px; border-radius: 1px; background: Theme.accent; }
+                Rectangle { width: 2px; height: 14px; y: 0px; border-radius: 1px; background: Theme.accent; }
+                Rectangle { width: 2px; height: 9px; y: 2.5px; border-radius: 1px; background: Theme.accent; }
+                Rectangle { width: 2px; height: 5px; y: 4.5px; border-radius: 1px; background: Theme.accent; }
+            }
+
+            Text {
+                text: root.percent + "%";
+                color: Theme.text-primary;
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+
+        pill-ta := TouchArea {
+            accessible-role: button;
+            accessible-label: "Expand progress card";
+            clicked => { root.expand-clicked(); }
+        }
+    }
+}

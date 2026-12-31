@@ -1,0 +1,43 @@
+export global Theme {
+    in-out property <bool> dark: true;
+    in-out property <bool> reduced-motion: false;
+
+    out property <color> window-bg: dark ? #1e1f24 : #f6f7f9;
+    out property <color> window-border: dark ? #383a42 : #dcdfe6;
+    out property <color> divider: dark ? #2b2d34 : #e6e8ee;
+    out property <color> card-bg: dark ? #25272e : #ffffff;
+    out property <color> card-bg-muted: dark ? #23252b : #f0f2f6;
+    out property <color> card-border: dark ? #363943 : #d4d8e2;
+    out property <color> hover-bg: dark ? #2c2e36 : #ebedf2;
+    out property <color> text-primary: dark ? #f3f4f6 : #18191d;
+    out property <color> text-secondary: dark ? #c2c6d1 : #4b505c;
+    out property <color> text-muted: dark ? #9ca3af : #6b7280;
+    out property <color> accent: #ffb77e;
+    out property <color> accent-hover: #ffc596;
+    out property <color> accent-pressed: #f0a469;
+    out property <color> accent-text: #1a1b1f;
+    out property <color> ready-green: #34d399;
+    out property <color> warn-amber: #f59e0b;
+    out property <color> error-red: #f87171;
+    out property <color> error-bg: dark ? #362225 : #fee2e2;
+    out property <duration> anim: reduced-motion ? 0ms : 160ms;
+}
+
+export component BrandMark inherits Rectangle {
+    width: 24px;
+    height: 20px;
+    border-radius: 6px;
+    background: Theme.accent;
+
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 2px;
+        alignment: center;
+
+        Rectangle { width: 2px; height: 6px; y: (parent.height - self.height) / 2; border-radius: 1px; background: Theme.accent-text; }
+        Rectangle { width: 2px; height: 11px; y: (parent.height - self.height) / 2; border-radius: 1px; background: Theme.accent-text; }
+        Rectangle { width: 2px; height: 13px; y: (parent.height - self.height) / 2; border-radius: 1px; background: Theme.accent-text; }
+        Rectangle { width: 2px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 1px; background: Theme.accent-text; }
+    }
+}

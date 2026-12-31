@@ -1,0 +1,65 @@
+{
+  "idle": {
+    "schema_version": 1, "sequence": 0, "updated_at": "2026-12-31T10:00:00Z",
+    "available": true, "active": false, "job_id": null, "status": "idle", "stage": null,
+    "filename": null, "progress": null, "remaining_seconds": null, "queue_size": 0,
+    "source_language": null, "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": false, "error_code": null
+  },
+  "missing_model": {
+    "schema_version": 1, "sequence": 0, "updated_at": "2026-12-31T10:00:00Z",
+    "available": true, "active": false, "job_id": null, "status": "missing_model", "stage": null,
+    "filename": null, "progress": null, "remaining_seconds": null, "queue_size": 0,
+    "source_language": null, "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": false, "error_code": "missing_model"
+  },
+  "downloading": {
+    "schema_version": 1, "sequence": 4, "updated_at": "2026-12-31T10:01:00Z",
+    "available": true, "active": true, "job_id": "dl-1", "status": "downloading", "stage": "downloading_model",
+    "filename": "en-fa.tzf", "progress": 45, "remaining_seconds": 12, "queue_size": 1,
+    "source_language": null, "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": true, "error_code": null
+  },
+  "processing": {
+    "schema_version": 1, "sequence": 42, "updated_at": "2026-12-31T10:15:00Z",
+    "available": true, "active": true, "job_id": "job-42", "status": "processing", "stage": "transcribing",
+    "filename": "Forest.mkv", "progress": 68, "remaining_seconds": 154, "queue_size": 3,
+    "source_language": "en", "target_language": null, "model": "TinyASR",
+    "can_pause": true, "can_resume": false, "can_cancel": true, "error_code": null
+  },
+  "paused": {
+    "schema_version": 1, "sequence": 43, "updated_at": "2026-12-31T10:15:10Z",
+    "available": true, "active": true, "job_id": "job-42", "status": "paused", "stage": "paused",
+    "filename": "Forest.mkv", "progress": 68, "remaining_seconds": null, "queue_size": 3,
+    "source_language": "en", "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": true, "can_cancel": true, "error_code": null
+  },
+  "completed": {
+    "schema_version": 1, "sequence": 50, "updated_at": "2026-12-31T10:17:00Z",
+    "available": true, "active": false, "job_id": "job-42", "status": "completed", "stage": "completed",
+    "filename": "Forest.mkv", "progress": 100, "remaining_seconds": 0, "queue_size": 0,
+    "source_language": "en", "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": false, "error_code": null
+  },
+  "cancelled": {
+    "schema_version": 1, "sequence": 44, "updated_at": "2026-12-31T10:15:20Z",
+    "available": true, "active": false, "job_id": "job-42", "status": "cancelled", "stage": "cancelled",
+    "filename": "Forest.mkv", "progress": 68, "remaining_seconds": null, "queue_size": 0,
+    "source_language": "en", "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": false, "error_code": null
+  },
+  "interrupted": {
+    "schema_version": 1, "sequence": 45, "updated_at": "2026-12-31T10:16:00Z",
+    "available": true, "active": false, "job_id": "job-42", "status": "interrupted", "stage": "transcribing",
+    "filename": "Forest.mkv", "progress": 68, "remaining_seconds": null, "queue_size": 0,
+    "source_language": "en", "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": false, "error_code": "worker_exited"
+  },
+  "failed": {
+    "schema_version": 1, "sequence": 46, "updated_at": "2026-12-31T10:16:05Z",
+    "available": true, "active": false, "job_id": "job-42", "status": "failed", "stage": "decoding_audio",
+    "filename": "Forest.mkv", "progress": 2, "remaining_seconds": null, "queue_size": 0,
+    "source_language": "en", "target_language": null, "model": "TinyASR",
+    "can_pause": false, "can_resume": false, "can_cancel": false, "error_code": "decode_failed"
+  }
+}

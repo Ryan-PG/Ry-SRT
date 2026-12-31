@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RySRT
+GenericName=Offline Subtitle Generator
+Comment=Generate offline subtitles from video and audio files using TinyASR
+Exec=rysrt %F
+Icon=rysrt
+Terminal=false
+Categories=AudioVideo;Audio;Video;Utility;
+MimeType=video/mp4;video/x-matroska;video/quicktime;video/webm;video/x-msvideo;audio/mpeg;audio/wav;audio/mp4;audio/ogg;audio/flac;audio/aac;application/x-subrip;

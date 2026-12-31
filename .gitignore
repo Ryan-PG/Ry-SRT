@@ -9,6 +9,7 @@ __pycache__/
 # Build output
 build/
 dist/
+target/
 
 # Models, native engine and recordings made by the app
 tinyasr_data/

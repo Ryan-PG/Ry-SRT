@@ -14,6 +14,21 @@
 
 **English | [فارسی](README.fa.md)**
 
+## Native Desktop Redesign (Rust + Slint)
+
+RySRT now includes a native **Rust + Slint** desktop & CLI application (`rysrt`) powered directly by [tinyasr](https://github.com/dkaraush/tinyasr) and the [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) model catalog (38+ offline language packs including Persian & English).
+
+- **Screenshots:** [Selected](docs/redesign/screenshots/phase3-selected.png) · [Persian RTL](docs/redesign/screenshots/phase3-fa-rtl.png) · [Light theme](docs/redesign/screenshots/phase3-light.png) · [Compact card](docs/redesign/screenshots/phase3-compact-card.png)
+- **CLI & Automation:**
+  ```sh
+  rysrt generate "Iceland.mp4" --language auto --format srt
+  rysrt status --json
+  rysrt models list --json
+  rysrt shell install   # Windows per-user Explorer context menu (reversible via: rysrt shell remove)
+  ```
+- **Portable & Offline:** Place `tinyasr_data/` next to `rysrt.exe` for portable mode; otherwise settings and models live in `%LOCALAPPDATA%\RySRT` (Windows) or `$XDG_DATA_HOME/RySRT` (Linux). Once a model is downloaded, transcription works 100% offline.
+- **Developer build & docs:** `cargo test --workspace` · `cargo build --release -p rysrt` · [Parity matrix](docs/redesign/parity.md) · [CLI contract](docs/integrations/rysrt-cli.md) · [Measurements](docs/redesign/measurements.md)
+
 ## Video walkthrough
 
 [![Watch the RySRT demo and technology overview](https://img.youtube.com/vi/99ebFfxcE_I/hqdefault.jpg)](https://youtu.be/99ebFfxcE_I)

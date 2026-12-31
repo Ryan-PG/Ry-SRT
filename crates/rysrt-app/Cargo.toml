@@ -1,0 +1,26 @@
+[package]
+name = "rysrt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rysrt"
+path = "src/main.rs"
+
+[dependencies]
+rysrt-core = { path = "../rysrt-core" }
+rysrt-platform = { path = "../rysrt-platform" }
+slint = { version = "1.14", default-features = false, features = [
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "std",
+] }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+rfd = "0.15"
+
+[build-dependencies]
+slint-build = "1.14"
