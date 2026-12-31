@@ -69,9 +69,10 @@ export component CompactCardWindow inherits Window {
                         width: 24px;
                         height: 24px;
                         border-radius: 6px;
-                        background: min-ta.has-hover ? Theme.hover-bg : transparent;
+                        background: min-ta.pressed ? Theme.card-border : (min-ta.has-hover ? Theme.hover-bg : transparent);
                         Rectangle { width: 10px; height: 1.5px; x: 7px; y: 12px; background: Theme.text-muted; }
                         min-ta := TouchArea {
+                            mouse-cursor: pointer;
                             accessible-role: button;
                             accessible-label: "Collapse to pill";
                             clicked => { root.collapse-clicked(); }
@@ -82,7 +83,7 @@ export component CompactCardWindow inherits Window {
                         width: 24px;
                         height: 24px;
                         border-radius: 6px;
-                        background: open-ta.has-hover ? Theme.hover-bg : transparent;
+                        background: open-ta.pressed ? Theme.card-border : (open-ta.has-hover ? Theme.hover-bg : transparent);
                         Path {
                             width: 14px;
                             height: 14px;
@@ -96,6 +97,7 @@ export component CompactCardWindow inherits Window {
                             commands: "M15 3h6v6 M10 14L21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
                         }
                         open-ta := TouchArea {
+                            mouse-cursor: pointer;
                             accessible-role: button;
                             accessible-label: "Open main window";
                             clicked => { root.open-main-clicked(); }
@@ -168,7 +170,7 @@ export component CompactCardWindow inherits Window {
                         width: 28px;
                         height: 28px;
                         border-radius: 14px;
-                        background: p-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                        background: p-ta.pressed ? Theme.card-border : (p-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                         border-width: 1px;
                         border-color: Theme.card-border;
                         opacity: root.can-pause ? 1.0 : 0.45;
@@ -189,6 +191,7 @@ export component CompactCardWindow inherits Window {
 
                         p-ta := TouchArea {
                             enabled: root.can-pause;
+                            mouse-cursor: pointer;
                             accessible-role: button;
                             accessible-label: root.is-paused ? "Resume" : "Pause";
                             clicked => { root.pause-resume-clicked(); }
@@ -200,7 +203,7 @@ export component CompactCardWindow inherits Window {
                         width: 28px;
                         height: 28px;
                         border-radius: 14px;
-                        background: s-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                        background: s-ta.pressed ? Theme.card-border : (s-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                         border-width: 1px;
                         border-color: Theme.card-border;
 
@@ -214,6 +217,7 @@ export component CompactCardWindow inherits Window {
                         }
 
                         s-ta := TouchArea {
+                            mouse-cursor: pointer;
                             accessible-role: button;
                             accessible-label: "Stop";
                             clicked => { root.stop-clicked(); }
@@ -272,6 +276,7 @@ export component CompactPillWindow inherits Window {
         }
 
         pill-ta := TouchArea {
+            mouse-cursor: pointer;
             accessible-role: button;
             accessible-label: "Expand progress card";
             clicked => { root.expand-clicked(); }
@@ -331,6 +336,7 @@ export component DictationOrbWindow inherits Window {
         }
 
         orb-ta := TouchArea {
+            mouse-cursor: pointer;
             accessible-role: button;
             accessible-label: "Stop dictation";
             clicked => { root.stop-clicked(); }

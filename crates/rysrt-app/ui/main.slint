@@ -318,7 +318,7 @@ export component MainWindow inherits Window {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: 8px;
-                                background: back-ta.has-hover ? Theme.hover-bg : transparent;
+                                background: back-ta.pressed ? Theme.card-border : (back-ta.has-hover ? Theme.hover-bg : transparent);
                                 Path {
                                     width: 14px; height: 14px; x: 7px; y: 7px;
                                     stroke: Theme.text-primary; stroke-width: 1.8px; fill: transparent;
@@ -326,6 +326,7 @@ export component MainWindow inherits Window {
                                     commands: "M15 18l-6-6 6-6";
                                 }
                                 back-ta := TouchArea {
+                                    mouse-cursor: pointer;
                                     accessible-role: button;
                                     accessible-label: root.lbl-back;
                                     clicked => { root.active-view = "home"; }
@@ -357,7 +358,7 @@ export component MainWindow inherits Window {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: 8px;
-                                background: root.active-view == "mic" ? Theme.hover-bg : (mic-ta.has-hover ? Theme.hover-bg : transparent);
+                                background: mic-ta.pressed ? Theme.card-border : (root.active-view == "mic" ? Theme.hover-bg : (mic-ta.has-hover ? Theme.hover-bg : transparent));
                                 Path {
                                     width: 15px; height: 15px; x: 6.5px; y: 6.5px;
                                     stroke: root.is-recording ? Theme.error-red : Theme.text-secondary;
@@ -366,6 +367,7 @@ export component MainWindow inherits Window {
                                     commands: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3";
                                 }
                                 mic-ta := TouchArea {
+                                    mouse-cursor: pointer;
                                     accessible-role: button;
                                     accessible-label: root.lbl-record-mic;
                                     clicked => {
@@ -380,7 +382,7 @@ export component MainWindow inherits Window {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: 8px;
-                                background: root.active-view == "settings" ? Theme.hover-bg : (settings-ta.has-hover ? Theme.hover-bg : transparent);
+                                background: settings-ta.pressed ? Theme.card-border : (root.active-view == "settings" ? Theme.hover-bg : (settings-ta.has-hover ? Theme.hover-bg : transparent));
                                 Path {
                                     width: 16px; height: 16px; x: 6px; y: 6px;
                                     stroke: Theme.text-secondary; stroke-width: 1.8px; fill: transparent;
@@ -388,6 +390,7 @@ export component MainWindow inherits Window {
                                     commands: "M4 8h9 M17 8h3 M13 5v6 M4 16h4 M12 16h8 M8 13v6";
                                 }
                                 settings-ta := TouchArea {
+                                    mouse-cursor: pointer;
                                     accessible-role: button;
                                     accessible-label: root.lbl-settings;
                                     clicked => {
@@ -401,9 +404,10 @@ export component MainWindow inherits Window {
                                 width: 28px; height: 28px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: 8px;
-                                background: min-ta.has-hover ? Theme.hover-bg : transparent;
+                                background: min-ta.pressed ? Theme.card-border : (min-ta.has-hover ? Theme.hover-bg : transparent);
                                 Rectangle { width: 10px; height: 1.5px; x: 9px; y: 14px; background: Theme.text-secondary; }
                                 min-ta := TouchArea {
+                                    mouse-cursor: pointer;
                                     accessible-role: button;
                                     accessible-label: "Minimize";
                                     clicked => { root.minimize-clicked(); }
@@ -415,7 +419,7 @@ export component MainWindow inherits Window {
                                 width: 28px; height: 28px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: 8px;
-                                background: close-ta.has-hover ? #3b2a2c : transparent;
+                                background: close-ta.pressed ? #52292d : (close-ta.has-hover ? #3b2a2c : transparent);
                                 Path {
                                     width: 12px; height: 12px; x: 8px; y: 8px;
                                     stroke: close-ta.has-hover ? #ffb4ab : Theme.text-secondary;
@@ -424,6 +428,7 @@ export component MainWindow inherits Window {
                                     commands: "M2 2 L10 10 M10 2 L2 10";
                                 }
                                 close-ta := TouchArea {
+                                    mouse-cursor: pointer;
                                     accessible-role: button;
                                     accessible-label: "Close";
                                     clicked => { root.close-clicked(); }
@@ -514,7 +519,7 @@ export component MainWindow inherits Window {
                                 Rectangle {
                                     height: 30px;
                                     border-radius: 8px;
-                                    background: Theme.hover-bg;
+                                    background: rec-pill-ta.pressed ? Theme.card-border : Theme.hover-bg;
                                     border-width: 1px;
                                     border-color: Theme.card-border;
                                     HorizontalLayout {
@@ -526,7 +531,8 @@ export component MainWindow inherits Window {
                                             vertical-alignment: center;
                                         }
                                     }
-                                    TouchArea {
+                                    rec-pill-ta := TouchArea {
+                                        mouse-cursor: pointer;
                                         clicked => { root.active-view = "mic"; }
                                     }
                                 }
@@ -537,6 +543,7 @@ export component MainWindow inherits Window {
                             y: 0px;
                             height: parent.height - 54px;
                             width: 100%;
+                            mouse-cursor: pointer;
                             accessible-role: button;
                             accessible-label: root.lbl-drop;
                             clicked => { root.browse-clicked(); }
@@ -561,7 +568,7 @@ export component MainWindow inherits Window {
                                     Rectangle {
                                         width: 28px; height: 28px; y: 1px;
                                         border-radius: 14px;
-                                        background: play-ta.has-hover ? #ffffff : #eceef2;
+                                        background: play-ta.pressed ? #d3d7e0 : (play-ta.has-hover ? #ffffff : #eceef2);
                                         if !root.is-playing : Path {
                                             width: 10px; height: 12px; x: 10px; y: 8px;
                                             fill: #1e1f24; viewbox-width: 10; viewbox-height: 12;
@@ -573,6 +580,7 @@ export component MainWindow inherits Window {
                                             Rectangle { width: 3px; height: 12px; border-radius: 1px; background: #1e1f24; }
                                         }
                                         play-ta := TouchArea {
+                                            mouse-cursor: pointer;
                                             accessible-role: button;
                                             accessible-label: "Play preview";
                                             clicked => { root.play-clicked(); }
@@ -600,7 +608,7 @@ export component MainWindow inherits Window {
 
                                 Rectangle {
                                     width: 28px; height: 28px; border-radius: 8px;
-                                    background: rep-ta.has-hover ? rgba(255,255,255,0.12) : transparent;
+                                    background: rep-ta.pressed ? rgba(255,255,255,0.22) : (rep-ta.has-hover ? rgba(255,255,255,0.12) : transparent);
                                     Path {
                                         width: 16px; height: 14px; x: 6px; y: 7px;
                                         stroke: Theme.text-secondary; stroke-width: 1.6px; fill: transparent;
@@ -609,6 +617,7 @@ export component MainWindow inherits Window {
                                     }
                                     rep-ta := TouchArea {
                                         enabled: !root.is-working;
+                                        mouse-cursor: pointer;
                                         accessible-role: button;
                                         accessible-label: "Replace file";
                                         clicked => { root.browse-clicked(); }
@@ -736,7 +745,7 @@ export component MainWindow inherits Window {
                         Rectangle {
                             height: 34px;
                             border-radius: 9px;
-                            background: lang-dd-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                            background: lang-dd-ta.pressed ? Theme.card-bg-muted : (lang-dd-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                             border-width: 1px;
                             border-color: Theme.card-border;
 
@@ -759,6 +768,7 @@ export component MainWindow inherits Window {
                             }
                             lang-dd-ta := TouchArea {
                                 enabled: !root.is-working;
+                                mouse-cursor: pointer;
                                 clicked => { lang-popup.show(); }
                             }
                         }
@@ -772,7 +782,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             height: 34px;
                             border-radius: 9px;
-                            background: model-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                            background: model-ta.pressed ? Theme.card-bg-muted : (model-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                             border-width: 1px;
                             border-color: Theme.card-border;
 
@@ -803,6 +813,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                             model-ta := TouchArea {
+                                mouse-cursor: pointer;
                                 accessible-role: button;
                                 accessible-label: root.lbl-models;
                                 clicked => { root.active-view = "models"; }
@@ -813,7 +824,7 @@ export component MainWindow inherits Window {
                             width: 96px;
                             height: 34px;
                             border-radius: 9px;
-                            background: fmt-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                            background: fmt-ta.pressed ? Theme.card-bg-muted : (fmt-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                             border-width: 1px;
                             border-color: Theme.card-border;
 
@@ -836,6 +847,7 @@ export component MainWindow inherits Window {
                             }
                             fmt-ta := TouchArea {
                                 enabled: !root.is-working;
+                                mouse-cursor: pointer;
                                 clicked => { format-popup.show(); }
                             }
                         }
@@ -845,11 +857,12 @@ export component MainWindow inherits Window {
                     if !root.is-working : Rectangle {
                         height: 46px;
                         border-radius: 12px;
-                        background: gen-ta.pressed ? Theme.accent-pressed : (gen-ta.has-hover ? Theme.accent-hover : Theme.accent);
+                        background: gen-ta.pressed ? #e29152 : (gen-ta.has-hover ? Theme.accent-hover : Theme.accent);
                         opacity: (root.has-file && root.model-ready) ? 1.0 : 0.45;
-                        animate background { duration: Theme.anim; }
+                        animate background { duration: 100ms; }
 
                         HorizontalLayout {
+                            padding-top: gen-ta.pressed ? 1px : 0px;
                             spacing: 8px;
                             alignment: center;
                             Path {
@@ -869,6 +882,7 @@ export component MainWindow inherits Window {
                         }
                         gen-ta := TouchArea {
                             enabled: root.has-file || !root.model-ready;
+                            mouse-cursor: (root.has-file || !root.model-ready) ? pointer : default;
                             accessible-role: button;
                             accessible-label: root.lbl-generate;
                             clicked => {
@@ -888,7 +902,7 @@ export component MainWindow inherits Window {
                         Rectangle {
                             horizontal-stretch: 1;
                             border-radius: 12px;
-                            background: Theme.card-bg;
+                            background: wp-ta.pressed ? Theme.card-border : (wp-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                             border-width: 1px;
                             border-color: Theme.card-border;
                             Text {
@@ -899,13 +913,16 @@ export component MainWindow inherits Window {
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
-                            TouchArea { clicked => { root.pause-resume-clicked(); } }
+                            wp-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pause-resume-clicked(); }
+                            }
                         }
 
                         Rectangle {
                             width: 100px;
                             border-radius: 12px;
-                            background: Theme.error-bg;
+                            background: wc-ta.pressed ? #52292d : Theme.error-bg;
                             Text {
                                 text: root.lbl-cancel;
                                 color: Theme.error-red;
@@ -914,13 +931,16 @@ export component MainWindow inherits Window {
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
-                            TouchArea { clicked => { root.stop-clicked(); } }
+                            wc-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.stop-clicked(); }
+                            }
                         }
 
                         Rectangle {
                             width: 46px;
                             border-radius: 12px;
-                            background: Theme.card-bg;
+                            background: wpop-ta.pressed ? Theme.card-border : (wpop-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                             border-width: 1px;
                             border-color: Theme.card-border;
                             Path {
@@ -929,7 +949,8 @@ export component MainWindow inherits Window {
                                 viewbox-width: 24; viewbox-height: 24;
                                 commands: "M15 3h6v6 M10 14L21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
                             }
-                            TouchArea {
+                            wpop-ta := TouchArea {
+                                mouse-cursor: pointer;
                                 accessible-role: button;
                                 accessible-label: "Compact view";
                                 clicked => { root.popout-compact-clicked(); }
@@ -1333,12 +1354,16 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: end;
                                     Rectangle {
-                                        height: 30px; border-radius: 8px; background: Theme.hover-bg;
+                                        height: 30px; border-radius: 8px;
+                                        background: rst-ta.pressed ? Theme.card-border : Theme.hover-bg;
                                         HorizontalLayout {
                                             padding-left: 12px; padding-right: 12px;
                                             Text { text: root.lbl-reset; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; }
                                         }
-                                        TouchArea { clicked => { root.reset-settings-clicked(); } }
+                                        rst-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.reset-settings-clicked(); }
+                                        }
                                     }
                                 }
                             }
