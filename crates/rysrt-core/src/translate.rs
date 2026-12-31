@@ -176,6 +176,7 @@ fn translate_chunk(
     let body = serde_json::json!({
         "model": model,
         "temperature": 0.2,
+        "stream": false,
         "messages": [
             { "role": "system", "content": system_prompt },
             { "role": "user", "content": user_json }
@@ -217,6 +218,14 @@ fn translate_chunk(
                     .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
 
                 if (200..300).contains(&status) {
+                    if resp_str.trim().is_empty() {
+                        last_err = format!("empty response body from API (HTTP {status})");
+                        if attempt < delays.len() {
+                            std::thread::sleep(std::time::Duration::from_secs(delays[attempt]));
+                            continue;
+                        }
+                        return Err(TranslateError::InvalidResponse(last_err));
+                    }
                     let val: serde_json::Value = serde_json::from_str(&resp_str)
                         .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
                     let content = val

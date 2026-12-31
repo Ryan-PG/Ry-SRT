@@ -1164,7 +1164,16 @@ export component MainWindow inherits Window {
                                     padding-left: 8px; padding-right: 8px;
                                     Text { text: root.lbl-retry; color: Theme.text-primary; font-size: 11px; vertical-alignment: center; }
                                 }
-                                TouchArea { clicked => { root.generate-clicked(); } }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        if (root.is-srt-file || root.is-complete || root.has-srt-ready) {
+                                            root.translate-srt-clicked();
+                                        } else {
+                                            root.generate-clicked();
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
