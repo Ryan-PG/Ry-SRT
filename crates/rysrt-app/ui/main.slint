@@ -92,6 +92,7 @@ export component MainWindow inherits Window {
     in-out property <string> setting-compact-mode: "auto";
     in-out property <string> setting-dictation-hotkey: "Ctrl+Shift+Space";
     in-out property <string> setting-dictation-mode: "sticky";
+    in-out property <bool> setting-shell-menu: true;
     in-out property <bool> capturing-hotkey: false;
     in-out property <string> setting-output-folder: "";
     in-out property <string> setting-preview-srt: "1\n00:00:00,000 --> 00:00:02,100\nHello! Preview subtitle.";
@@ -150,6 +151,7 @@ export component MainWindow inherits Window {
     callback change-compact-mode(string);
     callback change-dictation-hotkey(string);
     callback change-dictation-mode(string);
+    callback change-shell-menu(bool);
     callback browse-output-folder();
     callback reset-settings-clicked();
 
@@ -1540,6 +1542,28 @@ export component MainWindow inherits Window {
                                                 }
                                             }
                                             TouchArea { clicked => { root.change-dictation-mode(dm); } }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "Right-click menu"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for on in [true, false] : Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: root.setting-shell-menu == on ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 10px; padding-right: 10px;
+                                                Text {
+                                                    text: on ? "On" : "Off";
+                                                    color: root.setting-shell-menu == on ? Theme.accent-text : Theme.text-primary;
+                                                    font-size: 12px;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                            TouchArea { clicked => { root.change-shell-menu(on); } }
                                         }
                                     }
                                 }

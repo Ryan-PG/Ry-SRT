@@ -800,6 +800,21 @@ pub fn detect_classic_shell() -> ShellStatus {
     }
 }
 
+/// Ensures the classic Explorer right-click menu points to `exe`,
+/// skipping registry writes if it is already registered for the same path.
+pub fn ensure_classic_shell(exe: &Path) -> Result<(), String> {
+    let status = detect_classic_shell();
+    if status.classic_installed {
+        let target = exe.to_string_lossy();
+        if let Some(cmd) = status.exe_path {
+            if cmd.contains(target.as_ref()) {
+                return Ok(());
+            }
+        }
+    }
+    install_classic_shell(exe)
+}
+
 #[cfg(not(windows))]
 pub fn install_classic_shell(_exe: &Path) -> Result<(), String> {
     Ok(())

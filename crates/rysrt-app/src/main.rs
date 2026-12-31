@@ -273,6 +273,7 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
     ui.set_setting_compact_mode(settings.compact_mode.clone().into());
     ui.set_setting_dictation_hotkey(settings.dictation_hotkey.clone().into());
     ui.set_setting_dictation_mode(settings.dictation_mode.clone().into());
+    ui.set_setting_shell_menu(settings.shell_context_menu);
     ui.set_format_label(settings.output_format.clone().into());
     apply_language(ui, ui_lang);
     refresh_models(ui, &models_dir, &active_model);
@@ -597,6 +598,28 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
 
     let ui_weak = ui.as_weak();
     let state_c = state.clone();
+    ui.on_change_shell_menu(move |enabled| {
+        {
+            let mut g = state_c.lock().unwrap();
+            g.settings.shell_context_menu = enabled;
+            let _ = g.settings.save(&g.data_dir);
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_setting_shell_menu(enabled);
+        }
+        std::thread::spawn(move || {
+            if enabled {
+                if let Ok(exe) = std::env::current_exe() {
+                    let _ = rysrt_platform::install_classic_shell(&exe);
+                }
+            } else {
+                let _ = rysrt_platform::remove_classic_shell();
+            }
+        });
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
     ui.on_reset_settings_clicked(move || {
         let (mdir, active) = {
             let mut g = state_c.lock().unwrap();
@@ -612,6 +635,7 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             ui.set_setting_threads(2);
             ui.set_setting_beam(4);
             ui.set_setting_compact_mode("auto".into());
+            ui.set_setting_shell_menu(true);
             refresh_models(&ui, &mdir, &active);
         }
     });
@@ -1827,6 +1851,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         ui.run()?;
         return Ok(());
+    }
+
+    if ui.get_setting_shell_menu() {
+        std::thread::spawn(|| {
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = rysrt_platform::ensure_classic_shell(&exe);
+            }
+        });
     }
 
     let ui_open = ui.as_weak();
