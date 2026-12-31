@@ -17,9 +17,9 @@ export component MainWindow inherits Window {
     title: "RySRT";
     icon: @image-url("../../../assets/logo.png");
     preferred-width: 520px;
-    preferred-height: 530px;
+    preferred-height: 640px;
     min-width: 460px;
-    min-height: 480px;
+    min-height: 540px;
     no-frame: true;
     background: transparent;
     default-font-family: is-rtl ? "Vazirmatn" : "Segoe UI";
@@ -198,7 +198,7 @@ export component MainWindow inherits Window {
 
     format-popup := PopupWindow {
         x: root.width - 122px;
-        y: 398px;
+        y: root.height - 150px;
         width: 102px;
         Rectangle {
             background: Theme.card-bg;
@@ -220,9 +220,128 @@ export component MainWindow inherits Window {
                         vertical-alignment: center;
                     }
                     fta := TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
                             root.select-format(fmt);
                             format-popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Scrollable Model / Language Pack Dropdown (max ~10 visible rows, Auto first)
+    model-popup := PopupWindow {
+        x: 20px;
+        y: 120px;
+        width: root.width - 40px;
+        height: 332px;
+        Rectangle {
+            background: Theme.card-bg;
+            border-width: 1px;
+            border-color: Theme.card-border;
+            border-radius: 12px;
+            clip: true;
+
+            ScrollView {
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 3px;
+
+                    // First row: Auto
+                    Rectangle {
+                        height: 30px;
+                        border-radius: 7px;
+                        background: auto-m-ta.pressed ? Theme.card-bg-muted : (auto-m-ta.has-hover ? Theme.hover-bg : transparent);
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px;
+                            alignment: space-between;
+                            Text {
+                                text: "Auto (en-fa · Default)";
+                                color: Theme.accent;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: root.model-id == "en-fa" ? "Active" : "";
+                                color: Theme.ready-green;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        auto-m-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.activate-model-clicked("en-fa");
+                                model-popup.close();
+                            }
+                        }
+                    }
+
+                    // All language models from TelegramMessenger/TinyASR
+                    for item in root.model-items : Rectangle {
+                        height: 30px;
+                        border-radius: 7px;
+                        background: item.active ? Theme.hover-bg : (mrow-ta.has-hover ? Theme.hover-bg : transparent);
+
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 6px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: item.label + " (" + item.id + ")";
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                if item.installed : Text {
+                                    text: item.active ? "✓ Active" : "✓ Ready";
+                                    color: Theme.ready-green;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                                if !item.installed : Rectangle {
+                                    width: 24px;
+                                    height: 24px;
+                                    y: 3px;
+                                    border-radius: 6px;
+                                    background: dl-ic-ta.pressed ? Theme.accent-pressed : (dl-ic-ta.has-hover ? Theme.accent : Theme.card-bg-muted);
+                                    Path {
+                                        width: 13px; height: 13px; x: 5.5px; y: 5.5px;
+                                        stroke: dl-ic-ta.has-hover ? Theme.accent-text : Theme.accent;
+                                        stroke-width: 1.8px; fill: transparent;
+                                        viewbox-width: 24; viewbox-height: 24;
+                                        commands: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3";
+                                    }
+                                    dl-ic-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        enabled: !root.model-downloading;
+                                        clicked => {
+                                            root.download-model-clicked(item.id);
+                                            model-popup.close();
+                                            root.active-view = "models";
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        mrow-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            enabled: item.installed;
+                            clicked => {
+                                root.activate-model-clicked(item.id);
+                                model-popup.close();
+                            }
                         }
                     }
                 }
@@ -883,7 +1002,7 @@ export component MainWindow inherits Window {
                                 mouse-cursor: pointer;
                                 accessible-role: button;
                                 accessible-label: root.lbl-models;
-                                clicked => { root.active-view = "models"; }
+                                clicked => { model-popup.show(); }
                             }
                         }
 
@@ -1314,6 +1433,25 @@ export component MainWindow inherits Window {
                             VerticalLayout {
                                 padding: 14px;
                                 spacing: 10px;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "Active model"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Rectangle {
+                                        height: 28px; border-radius: 7px;
+                                        background: smod-ta.pressed ? Theme.card-border : Theme.hover-bg;
+                                        border-width: 1px; border-color: Theme.card-border;
+                                        HorizontalLayout {
+                                            padding-left: 10px; padding-right: 10px; spacing: 6px;
+                                            Text { text: root.model-id; color: Theme.accent; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                                            Text { text: "▾"; color: Theme.text-muted; font-size: 11px; vertical-alignment: center; }
+                                        }
+                                        smod-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { model-popup.show(); }
+                                        }
+                                    }
+                                }
 
                                 HorizontalLayout {
                                     alignment: space-between;

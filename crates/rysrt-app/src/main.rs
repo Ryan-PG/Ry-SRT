@@ -191,14 +191,20 @@ fn refresh_models(ui: &MainWindow, models_dir: &PathBuf, active_id: &str) {
     let model_path = models_dir.join(format!("{active_id}.tzf"));
     let vad_ok = valid_model_file(&vad_path);
     let active_ok = valid_model_file(&model_path) && vad_ok;
+    ui.set_model_id(active_id.into());
     ui.set_model_ready(active_ok);
     let lang = if ui.get_is_rtl() { Lang::Fa } else { Lang::En };
     let s = strings(lang);
+    let pack_label = CATALOG
+        .iter()
+        .find(|p| p.id == active_id)
+        .map(|p| p.label)
+        .unwrap_or(active_id);
     ui.set_model_label(
         if active_ok {
-            s.model_offline_ready
+            format!("TinyASR · {active_id} ({pack_label})")
         } else {
-            s.model_missing
+            format!("{active_id} · {}", s.model_missing)
         }
         .into(),
     );
