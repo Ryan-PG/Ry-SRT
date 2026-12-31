@@ -21,27 +21,40 @@ component MiddleScrollView inherits Rectangle {
     property <length> start-y: 0px;
     property <length> start-vp: 0px;
 
+    public function mid-pointer(kind: PointerEventKind, btn: PointerEventButton, y: length) {
+        if (kind == PointerEventKind.down && btn == PointerEventButton.middle) {
+            root.mid-down = true;
+            root.start-y = y;
+            root.start-vp = sv.viewport-y;
+        } else if (kind == PointerEventKind.move && root.mid-down) {
+            sv.viewport-y = clamp(
+                root.start-vp + (y - root.start-y) * 1.4,
+                min(0px, sv.visible-height - sv.viewport-height),
+                0px
+            );
+        } else if (kind == PointerEventKind.up && btn == PointerEventButton.middle) {
+            root.mid-down = false;
+        }
+    }
+
     sv := ScrollView {
         width: 100%;
         height: 100%;
-        TouchArea {
-            mouse-cursor: root.mid-down ? ns-resize : default;
-            pointer-event(event) => {
-                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.middle) {
-                    root.mid-down = true;
-                    root.start-y = self.mouse-y;
-                    root.start-vp = sv.viewport-y;
-                } else if (event.kind == PointerEventKind.move && root.mid-down) {
-                    sv.viewport-y = clamp(
-                        root.start-vp + (self.mouse-y - root.start-y) * 1.4,
-                        min(0px, sv.visible-height - sv.viewport-height),
-                        0px
-                    );
-                } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.middle) {
-                    root.mid-down = false;
+        Rectangle {
+            preferred-width: sv.visible-width;
+            preferred-height: inner.preferred-height;
+            TouchArea {
+                width: 100%;
+                height: 100%;
+                mouse-cursor: root.mid-down ? ns-resize : default;
+                pointer-event(event) => {
+                    root.mid-pointer(event.kind, event.button, self.mouse-y);
                 }
             }
-            @children
+            inner := VerticalLayout {
+                width: 100%;
+                @children
+            }
         }
     }
 }
@@ -260,13 +273,13 @@ export component MainWindow inherits Window {
             border-width: 1px;
             border-color: Theme.card-border;
             border-radius: 10px;
-            MiddleScrollView {
+            mic-msv := MiddleScrollView {
                 width: 100%;
                 height: 100%;
                 VerticalLayout {
                     padding: 4px;
                     spacing: 2px;
-                    Rectangle {
+                    mma-row := Rectangle {
                         height: 30px;
                         border-radius: 6px;
                         background: mma-ta.has-hover ? Theme.hover-bg : transparent;
@@ -280,13 +293,14 @@ export component MainWindow inherits Window {
                         }
                         mma-ta := TouchArea {
                             mouse-cursor: pointer;
+                            pointer-event(e) => { mic-msv.mid-pointer(e.kind, e.button, mma-row.y + self.mouse-y); }
                             clicked => {
                                 root.change-mic-model("auto");
                                 mic-model-popup.close();
                             }
                         }
                     }
-                    for item in root.model-items : Rectangle {
+                    for item in root.model-items : mm-row := Rectangle {
                         height: 30px;
                         border-radius: 6px;
                         background: mm-ta.has-hover ? Theme.hover-bg : transparent;
@@ -312,6 +326,7 @@ export component MainWindow inherits Window {
                         }
                         mm-ta := TouchArea {
                             mouse-cursor: pointer;
+                            pointer-event(e) => { mic-msv.mid-pointer(e.kind, e.button, mm-row.y + self.mouse-y); }
                             clicked => {
                                 root.change-mic-model(item.id);
                                 mic-model-popup.close();
@@ -333,13 +348,13 @@ export component MainWindow inherits Window {
             border-width: 1px;
             border-color: Theme.card-border;
             border-radius: 10px;
-            MiddleScrollView {
+            sh-msv := MiddleScrollView {
                 width: 100%;
                 height: 100%;
                 VerticalLayout {
                     padding: 4px;
                     spacing: 2px;
-                    Rectangle {
+                    sla-row := Rectangle {
                         height: 30px;
                         border-radius: 6px;
                         background: sla-ta.has-hover ? Theme.hover-bg : transparent;
@@ -353,13 +368,14 @@ export component MainWindow inherits Window {
                         }
                         sla-ta := TouchArea {
                             mouse-cursor: pointer;
+                            pointer-event(e) => { sh-msv.mid-pointer(e.kind, e.button, sla-row.y + self.mouse-y); }
                             clicked => {
                                 root.change-shell-lang("auto");
                                 shell-lang-popup.close();
                             }
                         }
                     }
-                    for item in root.model-items : Rectangle {
+                    for item in root.model-items : sl-row := Rectangle {
                         height: 30px;
                         border-radius: 6px;
                         background: sl-ta.has-hover ? Theme.hover-bg : transparent;
@@ -385,6 +401,7 @@ export component MainWindow inherits Window {
                         }
                         sl-ta := TouchArea {
                             mouse-cursor: pointer;
+                            pointer-event(e) => { sh-msv.mid-pointer(e.kind, e.button, sl-row.y + self.mouse-y); }
                             clicked => {
                                 root.change-shell-lang(item.id);
                                 shell-lang-popup.close();
@@ -406,13 +423,13 @@ export component MainWindow inherits Window {
             border-width: 1px;
             border-color: Theme.card-border;
             border-radius: 10px;
-            MiddleScrollView {
+            tr-msv := MiddleScrollView {
                 width: 100%;
                 height: 100%;
                 VerticalLayout {
                     padding: 4px;
                     spacing: 2px;
-                    for tl in ["Persian", "English", "Arabic", "Turkish", "Spanish", "French", "German", "Russian", "Chinese", "Japanese"] : Rectangle {
+                    for tl in ["Persian", "English", "Arabic", "Turkish", "Spanish", "French", "German", "Russian", "Chinese", "Japanese"] : tl-row := Rectangle {
                         height: 30px;
                         border-radius: 6px;
                         background: tl-ta.has-hover ? Theme.hover-bg : transparent;
@@ -426,6 +443,7 @@ export component MainWindow inherits Window {
                         }
                         tl-ta := TouchArea {
                             mouse-cursor: pointer;
+                            pointer-event(e) => { tr-msv.mid-pointer(e.kind, e.button, tl-row.y + self.mouse-y); }
                             clicked => {
                                 root.setting-translate-target = tl;
                                 root.change-translate-settings(
@@ -525,7 +543,7 @@ export component MainWindow inherits Window {
             border-radius: 12px;
             clip: true;
 
-            MiddleScrollView {
+            mod-msv := MiddleScrollView {
                 width: 100%;
                 height: 100%;
                 VerticalLayout {
@@ -533,7 +551,7 @@ export component MainWindow inherits Window {
                     spacing: 3px;
 
                     // First row: Auto
-                    Rectangle {
+                    auto-m-row := Rectangle {
                         height: 30px;
                         border-radius: 7px;
                         background: auto-m-ta.pressed ? Theme.card-bg-muted : (auto-m-ta.has-hover ? Theme.hover-bg : transparent);
@@ -556,6 +574,7 @@ export component MainWindow inherits Window {
                         }
                         auto-m-ta := TouchArea {
                             mouse-cursor: pointer;
+                            pointer-event(e) => { mod-msv.mid-pointer(e.kind, e.button, auto-m-row.y + self.mouse-y); }
                             clicked => {
                                 root.activate-model-clicked("en-fa");
                                 model-popup.close();
@@ -564,7 +583,7 @@ export component MainWindow inherits Window {
                     }
 
                     // All language models from TelegramMessenger/TinyASR
-                    for item in root.model-items : Rectangle {
+                    for item in root.model-items : mrow := Rectangle {
                         height: 30px;
                         border-radius: 7px;
                         background: item.active ? Theme.hover-bg : (mrow-ta.has-hover ? Theme.hover-bg : transparent);
@@ -628,6 +647,7 @@ export component MainWindow inherits Window {
                         mrow-ta := TouchArea {
                             mouse-cursor: pointer;
                             enabled: item.installed;
+                            pointer-event(e) => { mod-msv.mid-pointer(e.kind, e.button, mrow.y + self.mouse-y); }
                             clicked => {
                                 root.activate-model-clicked(item.id);
                                 model-popup.close();
@@ -1683,6 +1703,7 @@ export component MainWindow inherits Window {
                 // ================= SETTINGS VIEW =================
                 if root.active-view == "settings" : MiddleScrollView {
                     vertical-stretch: 1;
+                    height: 100%;
                     VerticalLayout {
                         padding: 18px;
                         spacing: 12px;
