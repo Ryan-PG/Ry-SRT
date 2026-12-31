@@ -1594,6 +1594,32 @@ fn wire_app(
     });
 
     let ui_weak = ui.as_weak();
+    ui.on_copy_mic_clicked(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            let txt = ui.get_mic_transcript();
+            let clean = txt.trim();
+            if !clean.is_empty() {
+                rysrt_platform::set_clipboard_text(clean);
+            }
+        }
+    });
+
+    let state_c = state.clone();
+    ui.on_save_mic_srt_clicked(move || {
+        if let Some(srt) = &state_c.lock().unwrap().last_srt {
+            if srt.is_file() {
+                if let Some(dst) = rfd::FileDialog::new()
+                    .add_filter("SubRip Subtitle", &["srt"])
+                    .set_file_name("mic_subtitles.srt")
+                    .save_file()
+                {
+                    let _ = std::fs::copy(srt, dst);
+                }
+            }
+        }
+    });
+
+    let ui_weak = ui.as_weak();
     ui.on_popout_compact_clicked(move || {
         let Ok(card) = CompactCardWindow::new() else {
             return;

@@ -1,4 +1,4 @@
-import { ScrollView, LineEdit, CheckBox } from "std-widgets.slint";
+import { ScrollView, LineEdit, CheckBox, TextEdit } from "std-widgets.slint";
 import "../../../assets/fonts/Vazirmatn-Regular.ttf";
 import "../../../assets/fonts/Vazirmatn-SemiBold.ttf";
 import { Theme, BrandMark } from "theme.slint";
@@ -151,6 +151,7 @@ export component MainWindow inherits Window {
     callback import-model-clicked();
     callback cancel-model-download();
     callback toggle-mic-clicked();
+    callback copy-mic-clicked();
     callback save-mic-srt-clicked();
     callback save-mic-txt-clicked();
     callback change-ui-lang(string);
@@ -1365,7 +1366,7 @@ export component MainWindow inherits Window {
                             }
                             Text {
                                 text: (root.is-srt-file || root.is-complete || root.has-srt-ready)
-                                    ? ("Translate → " + (root.setting-translate-target == "" ? "Persian" : root.setting-translate-target))
+                                    ? ((root.is-rtl ? "ترجمه ← " : "Translate → ") + (root.setting-translate-target == "" ? "Persian" : root.setting-translate-target))
                                     : (root.model-ready ? root.lbl-generate : root.model-label);
                                 color: Theme.accent-text;
                                 font-size: 14px;
@@ -1401,7 +1402,7 @@ export component MainWindow inherits Window {
                             border-width: 1px;
                             border-color: Theme.card-border;
                             Text {
-                                text: root.is-paused ? "Resume" : "Pause";
+                                text: root.is-paused ? (root.is-rtl ? "ادامه" : "Resume") : (root.is-rtl ? "توقف موقت" : "Pause");
                                 color: Theme.text-primary;
                                 font-size: 13.5px;
                                 font-weight: 500;
@@ -1546,7 +1547,7 @@ export component MainWindow inherits Window {
                                             border-radius: 7px; background: Theme.hover-bg;
                                             HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px;
-                                                Text { text: "Use"; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                                Text { text: root.is-rtl ? "استفاده" : "Use"; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; }
                                             }
                                             TouchArea { clicked => { root.activate-model-clicked(item.id); } }
                                         }
@@ -1592,7 +1593,7 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         alignment: space-between;
                         Text { text: root.mic-timer; color: Theme.text-primary; font-size: 20px; font-weight: 600; }
-                        Text { text: root.mic-cues-count + " cues"; color: Theme.text-muted; font-size: 12.5px; vertical-alignment: center; }
+                        Text { text: root.mic-cues-count + (root.is-rtl ? " خط" : " cues"); color: Theme.text-muted; font-size: 12.5px; vertical-alignment: center; }
                     }
 
                     Rectangle {
@@ -1613,13 +1614,16 @@ export component MainWindow inherits Window {
                         background: Theme.card-bg;
                         border-width: 1px;
                         border-color: Theme.card-border;
-                        ScrollView {
-                            Text {
-                                text: root.mic-transcript == "" ? "Press Ctrl+R or Start to record from microphone…" : root.mic-transcript;
-                                color: root.mic-transcript == "" ? Theme.text-muted : Theme.text-primary;
-                                font-size: 13.5px;
-                                wrap: word-wrap;
-                            }
+                        padding: 8px;
+                        TextEdit {
+                            width: 100%;
+                            height: 100%;
+                            read-only: true;
+                            wrap: word-wrap;
+                            font-size: 13.5px;
+                            text: root.mic-transcript == ""
+                                ? (root.is-rtl ? "برای ضبط از میکروفون، Ctrl+R یا دکمه شروع ضبط را بزنید…" : "Press Ctrl+R or Start to record from microphone…")
+                                : root.mic-transcript;
                         }
                     }
 
@@ -1631,20 +1635,38 @@ export component MainWindow inherits Window {
                             border-radius: 12px;
                             background: root.is-recording ? Theme.error-bg : Theme.accent;
                             Text {
-                                text: root.is-recording ? "Stop & finalize" : "Start recording";
+                                text: root.is-recording ? (root.is-rtl ? "توقف و ذخیره" : "Stop & finalize") : (root.is-rtl ? "شروع ضبط" : "Start recording");
                                 color: root.is-recording ? Theme.error-red : Theme.accent-text;
                                 font-size: 13.5px;
                                 font-weight: 600;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
-                            TouchArea { clicked => { root.toggle-mic-clicked(); } }
+                            TouchArea { mouse-cursor: pointer; clicked => { root.toggle-mic-clicked(); } }
                         }
                         Rectangle {
-                            width: 90px; border-radius: 12px; background: Theme.card-bg;
+                            width: 90px; border-radius: 12px;
+                            background: ssrt-ta.pressed ? Theme.card-border : (ssrt-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
                             border-width: 1px; border-color: Theme.card-border;
-                            Text { text: "Save SRT"; color: Theme.text-primary; font-size: 12.5px; horizontal-alignment: center; vertical-alignment: center; }
-                            TouchArea { clicked => { root.save-mic-srt-clicked(); } }
+                            Text { text: root.is-rtl ? "ذخیره SRT" : "Save SRT"; color: Theme.text-primary; font-size: 12.5px; horizontal-alignment: center; vertical-alignment: center; }
+                            ssrt-ta := TouchArea { mouse-cursor: pointer; clicked => { root.save-mic-srt-clicked(); } }
+                        }
+                        Rectangle {
+                            width: 44px; border-radius: 12px;
+                            background: cmic-ta.pressed ? Theme.card-border : (cmic-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
+                            border-width: 1px; border-color: Theme.card-border;
+                            Path {
+                                width: 16px; height: 16px; x: 14px; y: 14px;
+                                stroke: Theme.text-primary; stroke-width: 1.7px; fill: transparent;
+                                viewbox-width: 24; viewbox-height: 24;
+                                commands: "M9 9h10v10H9z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1";
+                            }
+                            cmic-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                accessible-role: button;
+                                accessible-label: root.is-rtl ? "کپی همه" : "Copy all";
+                                clicked => { root.copy-mic-clicked(); }
+                            }
                         }
                     }
                 }
@@ -1694,7 +1716,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Theme"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "پوسته" : "Theme"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         for t in ["dark", "light", "system"] : Rectangle {
@@ -1702,7 +1724,13 @@ export component MainWindow inherits Window {
                                             background: root.setting-theme == t ? Theme.accent : Theme.hover-bg;
                                             HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px;
-                                                Text { text: t; color: root.setting-theme == t ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                                Text {
+                                                    text: root.is-rtl
+                                                        ? (t == "dark" ? "تیره" : (t == "light" ? "روشن" : "سیستم"))
+                                                        : t;
+                                                    color: root.setting-theme == t ? Theme.accent-text : Theme.text-primary;
+                                                    font-size: 12px; vertical-alignment: center;
+                                                }
                                             }
                                             TouchArea { clicked => { root.change-theme(t); } }
                                         }
@@ -1711,7 +1739,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Glass opacity"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "شفافیت شیشه‌ای" : "Glass opacity"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 4px;
                                         for op in [0.65, 0.75, 0.86, 0.94, 1.0] : Rectangle {
@@ -1745,7 +1773,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Active model"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "مدل فعال" : "Active model"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     Rectangle {
                                         height: 28px; border-radius: 7px;
                                         background: smod-ta.pressed ? Theme.card-border : Theme.hover-bg;
@@ -1764,7 +1792,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "CPU threads"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "رشته‌های پردازنده" : "CPU threads"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         for th in [1, 2, 4, 8] : Rectangle {
@@ -1778,7 +1806,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Beam width"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "پهنای جستجو" : "Beam width"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         for bm in [1, 4] : Rectangle {
@@ -1786,7 +1814,12 @@ export component MainWindow inherits Window {
                                             background: root.setting-beam == bm ? Theme.accent : Theme.hover-bg;
                                             HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px;
-                                                Text { text: bm == 1 ? "1 · fast" : "4 · accurate"; color: root.setting-beam == bm ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                                Text {
+                                                    text: bm == 1
+                                                        ? (root.is-rtl ? "۱ · سریع" : "1 · fast")
+                                                        : (root.is-rtl ? "۴ · دقیق" : "4 · accurate");
+                                                    color: root.setting-beam == bm ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center;
+                                                }
                                             }
                                             TouchArea { clicked => { root.change-beam(bm); } }
                                         }
@@ -1795,7 +1828,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Compact mode"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "حالت فشرده" : "Compact mode"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         for cm in ["auto", "always", "off"] : Rectangle {
@@ -1803,7 +1836,12 @@ export component MainWindow inherits Window {
                                             background: root.setting-compact-mode == cm ? Theme.accent : Theme.hover-bg;
                                             HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px;
-                                                Text { text: cm; color: root.setting-compact-mode == cm ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center; }
+                                                Text {
+                                                    text: root.is-rtl
+                                                        ? (cm == "auto" ? "خودکار" : (cm == "always" ? "همیشه" : "خاموش"))
+                                                        : cm;
+                                                    color: root.setting-compact-mode == cm ? Theme.accent-text : Theme.text-primary; font-size: 12px; vertical-alignment: center;
+                                                }
                                             }
                                             TouchArea { clicked => { root.change-compact-mode(cm); } }
                                         }
@@ -1812,7 +1850,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Voice hotkey"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "کلید میانبر صدا" : "Voice hotkey"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     Rectangle {
                                         height: 28px; border-radius: 7px;
                                         background: root.capturing-hotkey ? Theme.accent : Theme.hover-bg;
@@ -1821,7 +1859,9 @@ export component MainWindow inherits Window {
                                         HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px;
                                             Text {
-                                                text: root.capturing-hotkey ? "Press key combo…" : root.setting-dictation-hotkey;
+                                                text: root.capturing-hotkey
+                                                    ? (root.is-rtl ? "کلیدها را بفشارید…" : "Press key combo…")
+                                                    : root.setting-dictation-hotkey;
                                                 color: root.capturing-hotkey ? Theme.accent-text : Theme.text-primary;
                                                 font-size: 12px;
                                                 vertical-alignment: center;
@@ -1833,7 +1873,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Voice mode"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "حالت ضبط صدا" : "Voice mode"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         for dm in ["sticky", "hold"] : Rectangle {
@@ -1842,7 +1882,9 @@ export component MainWindow inherits Window {
                                             HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px;
                                                 Text {
-                                                    text: dm == "hold" ? "Hold" : "Sticky";
+                                                    text: dm == "hold"
+                                                        ? (root.is-rtl ? "نگه‌داشتن" : "Hold")
+                                                        : (root.is-rtl ? "کلیک‌دار" : "Sticky");
                                                     color: root.setting-dictation-mode == dm ? Theme.accent-text : Theme.text-primary;
                                                     font-size: 12px;
                                                     vertical-alignment: center;
@@ -1855,7 +1897,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Right-click menu"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "منوی کلیک راست" : "Right-click menu"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         for on in [true, false] : Rectangle {
@@ -1864,7 +1906,7 @@ export component MainWindow inherits Window {
                                             HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px;
                                                 Text {
-                                                    text: on ? "On" : "Off";
+                                                    text: on ? (root.is-rtl ? "روشن" : "On") : (root.is-rtl ? "خاموش" : "Off");
                                                     color: root.setting-shell-menu == on ? Theme.accent-text : Theme.text-primary;
                                                     font-size: 12px;
                                                     vertical-alignment: center;
@@ -1877,7 +1919,7 @@ export component MainWindow inherits Window {
 
                                 HorizontalLayout {
                                     alignment: space-between;
-                                    Text { text: "Right-click language"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "زبان کلیک راست" : "Right-click language"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     Rectangle {
                                         height: 28px; border-radius: 7px;
                                         background: shl-ta.pressed ? Theme.card-border : Theme.hover-bg;
@@ -1885,7 +1927,9 @@ export component MainWindow inherits Window {
                                         HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 6px;
                                             Text {
-                                                text: root.setting-shell-lang == "auto" || root.setting-shell-lang == "" ? "Auto" : root.setting-shell-lang;
+                                                text: root.setting-shell-lang == "auto" || root.setting-shell-lang == ""
+                                                    ? (root.is-rtl ? "خودکار" : "Auto")
+                                                    : root.setting-shell-lang;
                                                 color: Theme.accent;
                                                 font-size: 12px;
                                                 font-weight: 600;
@@ -1912,12 +1956,18 @@ export component MainWindow inherits Window {
                                 padding: 14px;
                                 spacing: 10px;
 
-                                Text { text: "Microphone & Live Dictation"; color: Theme.text-secondary; font-size: 12px; font-weight: 600; }
+                                Text {
+                                    text: root.is-rtl ? "میکروفون و دیکتیشن زنده" : "Microphone & Live Dictation";
+                                    color: Theme.text-secondary;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    horizontal-alignment: root.is-rtl ? right : left;
+                                }
 
                                 HorizontalLayout {
                                     alignment: space-between;
                                     spacing: 8px;
-                                    Text { text: "Input device"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "دستگاه ورودی" : "Input device"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         Rectangle {
@@ -1929,7 +1979,7 @@ export component MainWindow inherits Window {
                                                 padding-left: 10px; padding-right: 10px; spacing: 6px;
                                                 alignment: space-between;
                                                 Text {
-                                                    text: root.setting-mic-device == "" ? "System default" : root.setting-mic-device;
+                                                    text: root.setting-mic-device == "" ? (root.is-rtl ? "پیش‌فرض سیستم" : "System default") : root.setting-mic-device;
                                                     color: Theme.text-primary;
                                                     font-size: 12px;
                                                     vertical-alignment: center;
@@ -1951,7 +2001,7 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: space-between;
                                     spacing: 8px;
-                                    Text { text: "Mic model"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: root.is-rtl ? "مدل میکروفون" : "Mic model"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
                                     Rectangle {
                                         height: 28px; border-radius: 7px;
                                         background: mmod-ta.pressed ? Theme.card-border : Theme.hover-bg;
@@ -1959,7 +2009,9 @@ export component MainWindow inherits Window {
                                         HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 6px;
                                             Text {
-                                                text: root.setting-mic-model == "auto" || root.setting-mic-model == "" ? "Auto (" + root.model-id + ")" : root.setting-mic-model;
+                                                text: root.setting-mic-model == "auto" || root.setting-mic-model == ""
+                                                    ? ((root.is-rtl ? "خودکار (" : "Auto (") + root.model-id + ")")
+                                                    : root.setting-mic-model;
                                                 color: Theme.accent;
                                                 font-size: 12px;
                                                 font-weight: 600;
@@ -1986,12 +2038,18 @@ export component MainWindow inherits Window {
                                 padding: 14px;
                                 spacing: 10px;
 
-                                Text { text: "Subtitle Translation (OpenAI-compatible API)"; color: Theme.text-secondary; font-size: 12px; font-weight: 600; }
+                                Text {
+                                    text: root.is-rtl ? "ترجمه زیرنویس (API سازگار با OpenAI)" : "Subtitle Translation (OpenAI-compatible API)";
+                                    color: Theme.text-secondary;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    horizontal-alignment: root.is-rtl ? right : left;
+                                }
 
                                 HorizontalLayout {
                                     alignment: space-between;
                                     spacing: 10px;
-                                    Text { text: "Base URL"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
+                                    Text { text: root.is-rtl ? "آدرس پایه" : "Base URL"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
                                     tr-url := LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.setting-translate-base-url;
@@ -2004,7 +2062,7 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: space-between;
                                     spacing: 10px;
-                                    Text { text: "API Token"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
+                                    Text { text: root.is-rtl ? "توکن API" : "API Token"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
                                     tr-key := LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.setting-translate-api-key;
@@ -2018,7 +2076,7 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: space-between;
                                     spacing: 10px;
-                                    Text { text: "Model"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
+                                    Text { text: root.is-rtl ? "مدل" : "Model"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
                                     tr-mod := LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.setting-translate-model;
@@ -2031,7 +2089,7 @@ export component MainWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: space-between;
                                     spacing: 10px;
-                                    Text { text: "Target lang"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
+                                    Text { text: root.is-rtl ? "زبان مقصد" : "Target lang"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; width: 92px; }
                                     tr-lang := LineEdit {
                                         horizontal-stretch: 1;
                                         text <=> root.setting-translate-target;
