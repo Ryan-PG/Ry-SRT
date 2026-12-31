@@ -881,16 +881,12 @@ pub fn install_classic_shell(exe: &Path) -> Result<(), String> {
             "/f",
         ])?;
 
-        let fa = format!(r"{base}\shell\02_generate_fa");
-        reg(&["add", &fa, "/ve", "/d", "Generate Persian subtitles", "/f"])?;
-        reg(&[
-            "add",
-            &format!(r"{fa}\command"),
-            "/ve",
-            "/d",
-            &format!("\"{exe_str}\" generate \"%1\" --language fa --compact"),
-            "/f",
-        ])?;
+        // Clean up legacy 3rd menu item if present from older versions
+        let legacy_fa = format!(r"{base}\shell\02_generate_fa");
+        let _ = Command::new("reg")
+            .args(["delete", &legacy_fa, "/f"])
+            .creation_flags(0x08000000)
+            .output();
 
         let open = format!(r"{base}\shell\03_open");
         reg(&["add", &open, "/ve", "/d", "Open in RySRT", "/f"])?;
@@ -950,6 +946,22 @@ pub fn detect_classic_shell() -> ShellStatus {
 pub fn ensure_classic_shell(exe: &Path) -> Result<(), String> {
     let status = detect_classic_shell();
     if status.classic_installed {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let has_legacy = std::process::Command::new("reg")
+                .args([
+                    "query",
+                    r"HKCU\Software\Classes\SystemFileAssociations\.mp4\shell\RySRT\shell\02_generate_fa",
+                ])
+                .creation_flags(0x08000000)
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+            if has_legacy {
+                return install_classic_shell(exe);
+            }
+        }
         let target = exe.to_string_lossy();
         if let Some(cmd) = status.exe_path {
             if cmd.contains(target.as_ref()) {
