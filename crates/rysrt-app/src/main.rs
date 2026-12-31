@@ -5,7 +5,8 @@ mod i18n;
 use clap::{Parser, Subcommand};
 use i18n::{Lang, strings};
 use rysrt_core::media::{
-    extract_thumbnail, extract_waveform, find_ffmpeg, probe_duration, transcribe_file_controlled,
+    AudioPlayer, TimedCue, decode_audio_f32, extract_thumbnail, extract_waveform, find_ffmpeg,
+    probe_duration, transcribe_file_controlled, transcribe_preview_cues,
 };
 use rysrt_core::models::{
     CATALOG, SILERO_VAD_NAME, fetch_model, import_model, model_languages, valid_model_file,
@@ -246,6 +247,9 @@ struct AppState {
     dictation_mic: Option<MicRecorder>,
     dictation_target_hwnd: isize,
     hotkey_stop: Option<Arc<AtomicBool>>,
+    player: Option<AudioPlayer>,
+    preview_cues: Arc<Mutex<Vec<TimedCue>>>,
+    preview_cancel: Option<Arc<AtomicBool>>,
 }
 
 fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
@@ -284,6 +288,9 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         dictation_mic: None,
         dictation_target_hwnd: 0,
         hotkey_stop: None,
+        player: None,
+        preview_cues: Arc::new(Mutex::new(Vec::new())),
+        preview_cancel: None,
     }));
 
     let ui_weak = ui.as_weak();
@@ -642,10 +649,22 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 .and_then(|s| s.to_str())
                 .unwrap_or("media")
                 .to_string();
-            state_c.lock().unwrap().selected_file = Some(path.clone());
+            {
+                let mut g = state_c.lock().unwrap();
+                if let Some(p) = g.player.take() {
+                    p.stop();
+                }
+                if let Some(c) = g.preview_cancel.take() {
+                    c.store(true, Ordering::Relaxed);
+                }
+                g.preview_cues.lock().unwrap().clear();
+                g.selected_file = Some(path.clone());
+            }
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_has_file(true);
                 ui.set_is_complete(false);
+                ui.set_is_playing(false);
+                ui.set_live_caption("".into());
                 ui.set_has_preview_image(false);
                 ui.set_error_message("".into());
                 ui.set_filename(name.into());
@@ -676,6 +695,113 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 }
             });
         }
+    });
+
+    // Real audio/video preview playback + live synced captions
+    let play_timer = Rc::new(slint::Timer::default());
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
+    let play_timer_c = play_timer.clone();
+    ui.on_play_clicked(move || {
+        let mut g = state_c.lock().unwrap();
+        if let Some(player) = &g.player {
+            if !player.is_finished() {
+                let playing = player.toggle_pause();
+                if let Some(ui) = ui_weak.upgrade() {
+                    ui.set_is_playing(playing);
+                }
+                return;
+            }
+            g.player = None;
+        }
+        let Some(media_path) = g.selected_file.clone() else {
+            return;
+        };
+        let model_path = g.models_dir.join(format!("{}.tzf", g.settings.model));
+        let vad_path = g.models_dir.join(SILERO_VAD_NAME);
+        let lang = g.settings.spoken_language.clone();
+        let threads = g.settings.threads;
+        let cues_arc = g.preview_cues.clone();
+        let cancel = Arc::new(AtomicBool::new(false));
+        if let Some(old_c) = g.preview_cancel.replace(cancel.clone()) {
+            old_c.store(true, Ordering::Relaxed);
+        }
+        cues_arc.lock().unwrap().clear();
+        drop(g);
+
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_is_playing(true);
+            ui.set_live_caption("…".into());
+        }
+
+        // Start background live cue transcription if model is ready
+        if valid_model_file(&model_path) && valid_model_file(&vad_path) {
+            let m_path = media_path.clone();
+            let cues_bg = cues_arc.clone();
+            let cancel_bg = cancel.clone();
+            std::thread::spawn(move || {
+                let _ = transcribe_preview_cues(
+                    &m_path,
+                    &model_path,
+                    &vad_path,
+                    &lang,
+                    threads,
+                    cancel_bg,
+                    |cue| {
+                        cues_bg.lock().unwrap().push(cue);
+                    },
+                );
+            });
+        }
+
+        // Start caption sync timer on the main thread
+        let ui_t = ui_weak.clone();
+        let st_t = state_c.clone();
+        let t_stop = play_timer_c.clone();
+        play_timer_c.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_millis(100),
+            move || {
+                let mut g = st_t.lock().unwrap();
+                let Some(pl) = g.player.as_ref() else {
+                    return;
+                };
+                if pl.is_finished() {
+                    g.player = None;
+                    t_stop.stop();
+                    if let Some(ui) = ui_t.upgrade() {
+                        ui.set_is_playing(false);
+                        ui.set_live_caption("".into());
+                    }
+                    return;
+                }
+                let pos = pl.position_secs();
+                let cues = g.preview_cues.lock().unwrap();
+                let caption = cues
+                    .iter()
+                    .find(|c| pos >= c.start && pos <= c.end + 0.35)
+                    .map(|c| c.text.clone())
+                    .unwrap_or_default();
+                if let Some(ui) = ui_t.upgrade() {
+                    ui.set_live_caption(caption.into());
+                }
+            },
+        );
+
+        // Decode audio & start cpal playback
+        let st_bg = state_c.clone();
+        std::thread::spawn(move || {
+            let Some(ff) = find_ffmpeg() else {
+                return;
+            };
+            let Ok(samples) = decode_audio_f32(&media_path, &ff) else {
+                return;
+            };
+            let Ok(player) = AudioPlayer::start(samples) else {
+                return;
+            };
+            st_bg.lock().unwrap().player = Some(player);
+        });
     });
 
     let ui_weak = ui.as_weak();
