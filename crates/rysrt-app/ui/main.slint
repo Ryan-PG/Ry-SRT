@@ -35,6 +35,7 @@ export component MainWindow inherits Window {
     in-out property <bool> is-paused: false;
     in-out property <bool> is-complete: false;
     in-out property <bool> is-playing: false;
+    in-out property <bool> is-drag-over: false;
     in-out property <bool> is-recording: false;
     in-out property <string> error-message: "";
 
@@ -457,8 +458,9 @@ export component MainWindow inherits Window {
                         min-height: 220px;
                         border-radius: 14px;
                         background: Theme.card-bg;
-                        border-width: root.has-file ? 0px : 1px;
-                        border-color: Theme.card-border;
+                        border-width: root.is-drag-over ? 2px : (root.has-file ? 0px : 1px);
+                        border-color: root.is-drag-over ? Theme.accent : Theme.card-border;
+                        animate border-color { duration: 140ms; }
                         clip: true;
 
                         if root.has-file && root.has-preview-image : Image {
@@ -515,7 +517,7 @@ export component MainWindow inherits Window {
                         }
 
                         // EMPTY STATE
-                        if !root.has-file : VerticalLayout {
+                        if !root.has-file && !root.is-drag-over : VerticalLayout {
                             alignment: center;
                             spacing: 12px;
                             padding: 20px;
@@ -576,6 +578,41 @@ export component MainWindow inherits Window {
                             accessible-role: button;
                             accessible-label: root.lbl-drop;
                             clicked => { root.browse-clicked(); }
+                        }
+
+                        // DRAG-OVER VISUAL FEEDBACK
+                        Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            background: rgba(255, 183, 126, 0.16);
+                            opacity: root.is-drag-over ? 1.0 : 0.0;
+                            animate opacity { duration: 140ms; }
+
+                            if root.is-drag-over : VerticalLayout {
+                                alignment: center;
+                                spacing: 8px;
+                                Rectangle {
+                                    width: 52px; height: 52px;
+                                    x: (parent.width - self.width) / 2;
+                                    border-radius: 26px;
+                                    background: rgba(255, 183, 126, 0.25);
+                                    border-width: 1.5px;
+                                    border-color: Theme.accent;
+                                    Path {
+                                        width: 24px; height: 24px; x: 14px; y: 14px;
+                                        stroke: Theme.accent; stroke-width: 2px; fill: transparent;
+                                        viewbox-width: 24; viewbox-height: 24;
+                                        commands: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12";
+                                    }
+                                }
+                                Text {
+                                    text: root.is-rtl ? "فایل را رها کنید" : "Drop file to open";
+                                    color: Theme.accent;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                }
+                            }
                         }
 
                         // SELECTED / WORKING / COMPLETE OVERLAY

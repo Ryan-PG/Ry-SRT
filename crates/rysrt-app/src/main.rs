@@ -632,25 +632,17 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         }
     });
 
-    let ui_weak = ui.as_weak();
-    let state_c = state.clone();
-    ui.on_browse_clicked(move || {
-        let picked = rfd::FileDialog::new()
-            .add_filter(
-                "Media",
-                &[
-                    "mp4", "mkv", "mov", "avi", "webm", "mp3", "wav", "m4a", "ogg", "flac", "aac",
-                ],
-            )
-            .pick_file();
-        if let Some(path) = picked {
+    let load_file: Rc<dyn Fn(PathBuf)> = {
+        let state_l = state.clone();
+        let ui_l = ui.as_weak();
+        Rc::new(move |path: PathBuf| {
             let name = path
                 .file_name()
                 .and_then(|s| s.to_str())
                 .unwrap_or("media")
                 .to_string();
             {
-                let mut g = state_c.lock().unwrap();
+                let mut g = state_l.lock().unwrap();
                 if let Some(p) = g.player.take() {
                     p.stop();
                 }
@@ -660,17 +652,19 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 g.preview_cues.lock().unwrap().clear();
                 g.selected_file = Some(path.clone());
             }
-            if let Some(ui) = ui_weak.upgrade() {
+            if let Some(ui) = ui_l.upgrade() {
+                ui.set_active_view("home".into());
                 ui.set_has_file(true);
                 ui.set_is_complete(false);
                 ui.set_is_playing(false);
+                ui.set_is_drag_over(false);
                 ui.set_live_caption("".into());
                 ui.set_has_preview_image(false);
                 ui.set_error_message("".into());
                 ui.set_filename(name.into());
                 ui.set_duration_text("…".into());
             }
-            let ui_bg = ui_weak.clone();
+            let ui_bg = ui_l.clone();
             let thumb_out =
                 std::env::temp_dir().join(format!("rysrt_thumb_{}.png", std::process::id()));
             std::thread::spawn(move || {
@@ -694,6 +688,46 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                     });
                 }
             });
+        })
+    };
+
+    {
+        use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+        let ui_w = ui.as_weak();
+        let lf = load_file.clone();
+        ui.window().on_winit_window_event(move |_win, ev| {
+            match ev {
+                WindowEvent::HoveredFile(_) => {
+                    if let Some(ui) = ui_w.upgrade() {
+                        ui.set_is_drag_over(true);
+                    }
+                }
+                WindowEvent::HoveredFileCancelled => {
+                    if let Some(ui) = ui_w.upgrade() {
+                        ui.set_is_drag_over(false);
+                    }
+                }
+                WindowEvent::DroppedFile(path) => {
+                    lf(path.clone());
+                }
+                _ => {}
+            }
+            EventResult::Propagate
+        });
+    }
+
+    let lf_browse = load_file.clone();
+    ui.on_browse_clicked(move || {
+        let picked = rfd::FileDialog::new()
+            .add_filter(
+                "Media",
+                &[
+                    "mp4", "mkv", "mov", "avi", "webm", "mp3", "wav", "m4a", "ogg", "flac", "aac",
+                ],
+            )
+            .pick_file();
+        if let Some(path) = picked {
+            lf_browse(path);
         }
     });
 

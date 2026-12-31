@@ -15,6 +15,7 @@ slint = { version = "1.14", default-features = false, features = [
     "compat-1-2",
     "backend-winit",
     "renderer-software",
+    "unstable-winit-030",
     "std",
 ] }
 clap = { version = "4", features = ["derive"] }
