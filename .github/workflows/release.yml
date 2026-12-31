@@ -14,9 +14,6 @@ on:
 permissions:
   contents: write
 
-env:
-  QT_QPA_PLATFORM: offscreen
-
 jobs:
   version:
     name: Read the version
@@ -43,41 +40,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "name=${tag:-manual-$version}" >> "$GITHUB_OUTPUT"
-
-  wheel:
-    name: Wheel
-    runs-on: ubuntu-latest
-    needs: version
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Qt and PortAudio system libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio libxcb-cursor0
-          # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
-          # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
-          pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
-          pactl info
-
-      - name: Build and check the wheel
-        run: |
-          python -m pip wheel . --no-deps --wheel-dir out
-          python -m venv venv
-          venv/bin/python -m pip install out/*.whl
-          test "$(venv/bin/python -c 'import rysrt; print(rysrt.__version__)')" = "${{ needs.version.outputs.version }}"
-          venv/bin/python -c "import rysrt.app, media_transcribe, subtitle_srt, tinyasr_core"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: portable-wheel
-          path: out/*.whl
-          if-no-files-found: error
 
   executable:
     name: ${{ matrix.name }} executable
@@ -179,7 +141,7 @@ jobs:
   release:
     name: Publish the GitHub Release
     runs-on: ubuntu-latest
-    needs: [version, wheel, executable]
+    needs: [version, executable]
     if: needs.version.outputs.tag != ''
     steps:
       - uses: actions/checkout@v4

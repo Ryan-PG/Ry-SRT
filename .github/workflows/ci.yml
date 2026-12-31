@@ -1,7 +1,7 @@
 name: Build check
 
-# Every push to main, every pull request and by hand: install the dependencies and run the tests on Windows and
-# Linux. Nothing here builds the native engine or downloads a model: the tests need neither.
+# Every push to main, every pull request and by hand: check formatting, run Rust workspace tests,
+# build the native Rust + Slint release binary, and run the offscreen smoke test on Windows and Linux.
 on:
   push:
     branches: [main]
@@ -12,49 +12,6 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Tests on ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-          - name: Linux
-            os: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-
-      - name: Install Qt and PortAudio system libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio
-          # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
-          # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
-          pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
-          pactl info
-
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
-
-      - name: Unit tests
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: python -m unittest discover -s tests
-
-      - name: Byte-compile every source file
-        run: python -m compileall -q tinyasr_core.py subtitle_srt.py tinyasr_streamlit.py media_transcribe.py rysrt tools tests
-
-      - name: Check the installed dependencies are consistent
-        run: python -m pip check
-
   rust:
     name: Rust & Slint on ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -100,33 +57,3 @@ jobs:
             ./target/release/rysrt status --json
           fi
         shell: bash
-
-  wheel:
-    name: Python package
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Qt and PortAudio system libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libportaudio2 pulseaudio
-          # Importing sounddevice starts PortAudio, which fails on a machine with no running sound service. The runner
-          # has none, so start a private PulseAudio daemon with a null sink; no microphone is ever used.
-          pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit=true --load=module-null-sink
-          pactl info
-
-      - name: Build the wheel
-        run: python -m pip wheel . --no-deps --wheel-dir wheel
-
-      - name: Install it into an empty environment and import it
-        run: |
-          python -m venv venv
-          venv/bin/python -m pip install wheel/*.whl
-          venv/bin/python -c "import rysrt, rysrt.app, media_transcribe, subtitle_srt, tinyasr_core; print('installed version', rysrt.__version__)"
-          test -x venv/bin/rysrt

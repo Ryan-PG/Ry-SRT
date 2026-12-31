@@ -6,10 +6,10 @@
 
 <p align="center">
 <img src="https://img.shields.io/badge/%E2%9A%A1-Real--time-FF4D6D" alt="Real-time: text appears while you speak">
-<img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
-<img src="https://img.shields.io/badge/UI-PySide6%20%C2%B7%20Streamlit-7C5CFF" alt="PySide6 and Streamlit">
-<img src="https://img.shields.io/badge/engine-native%20Rust-orange" alt="Native Rust engine">
-<img src="https://img.shields.io/badge/license-tinyasr%20GPL--3.0--or--later-green" alt="GPL-3.0-or-later">
+<img src="https://img.shields.io/badge/Rust-native-orange" alt="Native Rust">
+<img src="https://img.shields.io/badge/UI-Slint-7C5CFF" alt="Slint UI">
+<img src="https://img.shields.io/badge/engine-tinyasr-blue" alt="tinyasr engine">
+<img src="https://img.shields.io/badge/license-GPL--3.0--or--later-green" alt="GPL-3.0-or-later">
 </p>
 
 **English | [فارسی](README.fa.md)**

@@ -6,12 +6,11 @@ import subprocess
 from pathlib import Path
 
 # what each file is, by the part of its name after the version
-WHAT = {'windows-x64-portable.zip': ' — **Portable**: unzip it anywhere and run `RySRT.exe`; the engine is included.',
-        'linux-x64-portable.zip': ' — **Portable**: unpack it anywhere and run `RySRT`; the engine is included.',
+WHAT = {'windows-x64-portable.zip': ' — **Portable**: unzip it anywhere and run `rysrt.exe`.',
+        'linux-x64-portable.zip': ' — **Portable**: unpack it anywhere and run `rysrt`.',
         'macos-arm64-portable.zip': ' — **Portable** for Apple silicon Macs: unzip it and open `RySRT.app`.',
         'macos-x64-portable.zip': ' — **Portable** for Intel Macs: unzip it and open `RySRT.app`.',
-        'exe': ' — the installer: shortcuts and an uninstall entry; the engine is included.',
-        'whl': ' — the Python package, for people who already have Python.'}
+        'exe': ' — the Windows installer: shortcuts and per-user shell integration.'}
 
 
 def key(name):
@@ -44,8 +43,8 @@ def main():
              'Real-time, offline subtitles and transcripts: the text appears while you speak, nothing leaves your '
              'computer, and recorded files are transcribed faster than real time.', '',
              '## Read this before the first run', '',
-             'Extract the entire portable ZIP and open RySRT. The engine, FFmpeg and the Persian/English model '
-             'are included and ready for offline use. The Models page offers optional downloads for other languages.', '']
+             'Extract the entire portable ZIP (or run the Windows installer) and open RySRT. Models are downloaded once '
+             'into `%LOCALAPPDATA%\\RySRT\\models` (Windows) or `$XDG_DATA_HOME/RySRT/models` (Linux) and shared across updates.', '']
     if any(name.endswith(('-macos-arm64-portable.zip', '-macos-x64-portable.zip')) for name in args.files):
         notes += ['### macOS', '',
                   'Open RySRT.app from the extracted folder. The app is ad-hoc signed. If macOS blocks first launch, '
@@ -68,11 +67,7 @@ def main():
               '`shasum -a 256 -c SHA256SUMS` on macOS, `certutil -hashfile <file> SHA256` on Windows.', '',
               f'## Changes {since}', '']
     notes += [f'- {line}' for line in lines] or ['- No commits found.']
-    notes += ['', '## Install with pip', '',
-              'The wheel is for people who already have Python 3.10 or later:', '', '```sh',
-              'python -m pip install rysrt-{}-py3-none-any.whl'.format(args.version), 'rysrt', '```', '',
-              'It installs the same desktop app (`rysrt` command) along with the `tinyasr_streamlit.py` web UI '
-              'module (`python -m streamlit run <path to tinyasr_streamlit.py>`).', '']
+    notes += ['']
     if args.tag:
         notes += [f'Full diff: https://github.com/Ryan-PG/Ry-SRT/compare/{args.previous}...{args.tag}' if args.previous
                   else f'Tag: https://github.com/Ryan-PG/Ry-SRT/releases/tag/{args.tag}', '']

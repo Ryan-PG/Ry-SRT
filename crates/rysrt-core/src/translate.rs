@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-const CHUNK_SIZE: usize = 25;
+const CHUNK_SIZE: usize = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SrtCue {
@@ -216,6 +216,13 @@ fn translate_chunk(
                     .body_mut()
                     .read_to_string()
                     .map_err(|e| TranslateError::InvalidResponse(e.to_string()))?;
+                eprintln!(
+                    "[translate] attempt={} status={} body_len={} body_head={:?}",
+                    attempt,
+                    status,
+                    resp_str.len(),
+                    resp_str.chars().take(200).collect::<String>()
+                );
 
                 if (200..300).contains(&status) {
                     if resp_str.trim().is_empty() {
