@@ -453,11 +453,25 @@ where
         lang,
         beam,
         threads,
-        subtitle_settings,
+        &settings_or_default(subtitle_settings),
+        "SRT + TXT",
         cancel,
         Arc::new(AtomicBool::new(false)),
         &mut on_progress,
     )
+}
+
+fn settings_or_default(s: &SubtitleSettings) -> SubtitleSettings {
+    s.clone()
+}
+
+/// Returns `(write_srt, write_txt)` for a user-facing output format string.
+pub fn parse_output_format(format: &str) -> (bool, bool) {
+    match format.trim().to_ascii_uppercase().as_str() {
+        "TXT" => (false, true),
+        "SRT + TXT" | "SRT+TXT" | "BOTH" => (true, true),
+        _ => (true, false),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -469,6 +483,7 @@ pub fn transcribe_file_controlled<F>(
     beam: usize,
     threads: usize,
     subtitle_settings: &SubtitleSettings,
+    output_format: &str,
     cancel: Arc<AtomicBool>,
     pause: Arc<AtomicBool>,
     on_progress: &mut F,
@@ -611,6 +626,7 @@ where
         }
     }
 
+    let (want_srt, want_txt) = parse_output_format(output_format);
     let total_secs = (total_samples as f64 / SAMPLE_RATE as f64).max(probed_total);
     let stem = media_path
         .file_stem()
@@ -623,12 +639,22 @@ where
 
     let mut txt_path = None;
     if !subtitles.is_empty() {
-        let srt_str = render_srt(&subtitles);
-        write_atomic(&srt_path, srt_str.as_bytes())?;
-        let text_out = crate::srt::words_text(committed.iter().map(|w| (w.text.as_str(), w.join)));
-        let tp = unused_name(&srt_path.with_extension("txt"), 1000);
-        write_atomic(&tp, text_out.as_bytes())?;
-        txt_path = Some(tp);
+        if want_srt {
+            let srt_str = render_srt(&subtitles);
+            write_atomic(&srt_path, srt_str.as_bytes())?;
+        }
+        if want_txt {
+            let text_out =
+                crate::srt::words_text(committed.iter().map(|w| (w.text.as_str(), w.join)));
+            let base_txt = if want_srt {
+                srt_path.with_extension("txt")
+            } else {
+                dir.join(format!("{stem}.txt"))
+            };
+            let tp = unused_name(&base_txt, 1000);
+            write_atomic(&tp, text_out.as_bytes())?;
+            txt_path = Some(tp);
+        }
     }
 
     on_progress(ProgressEvent {
@@ -645,4 +671,20 @@ where
         seconds_total: total_secs,
         complete,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_output_format;
+
+    #[test]
+    fn parse_output_format_handles_all_variants() {
+        assert_eq!(parse_output_format("SRT"), (true, false));
+        assert_eq!(parse_output_format("srt"), (true, false));
+        assert_eq!(parse_output_format("TXT"), (false, true));
+        assert_eq!(parse_output_format("txt"), (false, true));
+        assert_eq!(parse_output_format("SRT + TXT"), (true, true));
+        assert_eq!(parse_output_format("srt+txt"), (true, true));
+        assert_eq!(parse_output_format("both"), (true, true));
+    }
 }

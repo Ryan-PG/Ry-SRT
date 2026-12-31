@@ -907,6 +907,7 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 settings.beam,
                 settings.threads,
                 &settings.subtitle,
+                &settings.output_format,
                 cancel_flag,
                 pause_flag,
                 &mut |ev| {
@@ -996,13 +997,18 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 if let Some(job) = g.queue.find_mut(&job_id) {
                     match &res {
                         Ok(out) => {
+                            let srt_written = out.srt_path.is_file();
                             job.status = if out.complete {
                                 JobStatus::Completed
                             } else {
                                 JobStatus::Cancelled
                             };
                             job.progress = Some(100);
-                            job.output_srt = Some(out.srt_path.clone());
+                            job.output_srt = if srt_written {
+                                Some(out.srt_path.clone())
+                            } else {
+                                None
+                            };
                             job.output_txt = out.txt_path.clone();
                         }
                         Err(e) => {
@@ -1018,16 +1024,44 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                     ui.set_is_working(false);
                     match res {
                         Ok(out) => {
-                            let srt_name = out
-                                .srt_path
-                                .file_name()
-                                .and_then(|s| s.to_str())
-                                .unwrap_or("subtitles.srt")
-                                .to_string();
-                            state_bg.lock().unwrap().last_srt = Some(out.srt_path);
+                            let srt_written = out.srt_path.is_file();
+                            let primary_path = if srt_written {
+                                out.srt_path.clone()
+                            } else if let Some(tp) = &out.txt_path {
+                                tp.clone()
+                            } else {
+                                out.srt_path.clone()
+                            };
+                            let display_name = match (srt_written, &out.txt_path) {
+                                (true, Some(tp)) => {
+                                    let s = out
+                                        .srt_path
+                                        .file_name()
+                                        .and_then(|n| n.to_str())
+                                        .unwrap_or("subtitles.srt");
+                                    let t = tp
+                                        .file_name()
+                                        .and_then(|n| n.to_str())
+                                        .unwrap_or("subtitles.txt");
+                                    format!("{s} + {t}")
+                                }
+                                (true, None) => out
+                                    .srt_path
+                                    .file_name()
+                                    .and_then(|n| n.to_str())
+                                    .unwrap_or("subtitles.srt")
+                                    .to_string(),
+                                (false, Some(tp)) => tp
+                                    .file_name()
+                                    .and_then(|n| n.to_str())
+                                    .unwrap_or("subtitles.txt")
+                                    .to_string(),
+                                (false, None) => "no speech detected".to_string(),
+                            };
+                            state_bg.lock().unwrap().last_srt = Some(primary_path);
                             ui.set_is_complete(true);
                             ui.set_output_summary(
-                                format!("{} cues → {}", out.cue_count, srt_name).into(),
+                                format!("{} cues → {}", out.cue_count, display_name).into(),
                             );
                         }
                         Err(e) => {
@@ -1530,6 +1564,7 @@ fn run_cli_command(cmd: Commands, data_dir: PathBuf, models_dir: PathBuf) -> i32
                     settings.beam,
                     settings.threads,
                     &settings.subtitle,
+                    &format,
                     cancel,
                     pause,
                     &mut |ev| {
@@ -1592,6 +1627,7 @@ fn run_cli_command(cmd: Commands, data_dir: PathBuf, models_dir: PathBuf) -> i32
                                 error_code: None,
                             },
                         );
+                        let srt_written = out.srt_path.is_file();
                         if let Some(j) = q.find_mut(&job.id) {
                             j.status = if out.complete {
                                 JobStatus::Completed
@@ -1599,11 +1635,20 @@ fn run_cli_command(cmd: Commands, data_dir: PathBuf, models_dir: PathBuf) -> i32
                                 JobStatus::Cancelled
                             };
                             j.progress = Some(100);
-                            j.output_srt = Some(out.srt_path.clone());
+                            j.output_srt = if srt_written {
+                                Some(out.srt_path.clone())
+                            } else {
+                                None
+                            };
                             j.output_txt = out.txt_path.clone();
                         }
                         let _ = q.save(&data_dir);
-                        println!("{}", out.srt_path.display());
+                        if srt_written {
+                            println!("{}", out.srt_path.display());
+                        }
+                        if let Some(tp) = &out.txt_path {
+                            println!("{}", tp.display());
+                        }
                     }
                     Err(e) => {
                         let _ = write_status_atomic(
