@@ -70,10 +70,39 @@ pub fn restore_window_focus(hwnd: isize) {
         return;
     }
     unsafe extern "system" {
+        fn GetForegroundWindow() -> isize;
+        fn GetWindowThreadProcessId(h_wnd: isize, lpdw_process_id: *mut u32) -> u32;
+        fn GetCurrentThreadId() -> u32;
+        fn AttachThreadInput(id_attach: u32, id_attach_to: u32, f_attach: i32) -> i32;
         fn SetForegroundWindow(h_wnd: isize) -> i32;
+        fn BringWindowToTop(h_wnd: isize) -> i32;
     }
     unsafe {
+        let fg = GetForegroundWindow();
+        if fg == hwnd {
+            return;
+        }
+        let cur_tid = GetCurrentThreadId();
+        let fg_tid = if fg != 0 {
+            GetWindowThreadProcessId(fg, std::ptr::null_mut())
+        } else {
+            0
+        };
+        let target_tid = GetWindowThreadProcessId(hwnd, std::ptr::null_mut());
+        if fg_tid != 0 && fg_tid != cur_tid {
+            let _ = AttachThreadInput(cur_tid, fg_tid, 1);
+        }
+        if target_tid != 0 && target_tid != cur_tid {
+            let _ = AttachThreadInput(cur_tid, target_tid, 1);
+        }
         let _ = SetForegroundWindow(hwnd);
+        let _ = BringWindowToTop(hwnd);
+        if fg_tid != 0 && fg_tid != cur_tid {
+            let _ = AttachThreadInput(cur_tid, fg_tid, 0);
+        }
+        if target_tid != 0 && target_tid != cur_tid {
+            let _ = AttachThreadInput(cur_tid, target_tid, 0);
+        }
     }
 }
 
@@ -155,18 +184,22 @@ pub fn type_unicode_text(text: &str) {
 pub fn type_unicode_text(_text: &str) {}
 
 #[cfg(windows)]
-pub fn spawn_global_hotkey_listener<F>(
+pub fn spawn_global_hotkey_listener<FStart, FStop>(
     hotkey: &str,
-    on_trigger: F,
+    mode: &str,
+    on_start: FStart,
+    on_stop: FStop,
 ) -> std::sync::Arc<std::sync::atomic::AtomicBool>
 where
-    F: Fn() + Send + 'static,
+    FStart: Fn() + Send + 'static,
+    FStop: Fn() + Send + 'static,
 {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     let stop = Arc::new(AtomicBool::new(false));
     let stop_c = stop.clone();
     let (mods, vk) = parse_hotkey_win(hotkey);
+    let is_hold = mode.eq_ignore_ascii_case("hold");
 
     std::thread::spawn(move || {
         #[repr(C)]
@@ -184,6 +217,7 @@ where
             fn UnregisterHotKey(h_wnd: isize, id: i32) -> i32;
             fn PeekMessageW(lp_msg: *mut Msg, h_wnd: isize, min: u32, max: u32, remove: u32)
             -> i32;
+            fn GetAsyncKeyState(v_key: i32) -> i16;
         }
         const WM_HOTKEY: u32 = 0x0312;
         const PM_REMOVE: u32 = 0x0001;
@@ -203,11 +237,29 @@ where
             pt_x: 0,
             pt_y: 0,
         };
+        let mut sticky_active = false;
         while !stop_c.load(Ordering::Relaxed) {
             let has = unsafe { PeekMessageW(&mut msg, 0, 0, 0, PM_REMOVE) };
             if has != 0 {
                 if msg.message == WM_HOTKEY && msg.w_param == HOTKEY_ID as usize {
-                    on_trigger();
+                    if is_hold {
+                        on_start();
+                        while !stop_c.load(Ordering::Relaxed) {
+                            let down = unsafe { GetAsyncKeyState(vk as i32) } as u16 & 0x8000 != 0;
+                            if !down {
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(25));
+                        }
+                        on_stop();
+                    } else {
+                        sticky_active = !sticky_active;
+                        if sticky_active {
+                            on_start();
+                        } else {
+                            on_stop();
+                        }
+                    }
                 }
             } else {
                 std::thread::sleep(std::time::Duration::from_millis(35));
@@ -222,26 +274,61 @@ where
 }
 
 #[cfg(windows)]
-fn parse_hotkey_win(spec: &str) -> (u32, u32) {
+pub fn parse_hotkey_win(spec: &str) -> (u32, u32) {
     const MOD_ALT: u32 = 0x0001;
     const MOD_CONTROL: u32 = 0x0002;
     const MOD_SHIFT: u32 = 0x0004;
+    const MOD_WIN: u32 = 0x0008;
     const MOD_NOREPEAT: u32 = 0x4000;
-    match spec {
-        "Alt+Space" => (MOD_ALT | MOD_NOREPEAT, 0x20),
-        "Ctrl+Alt+V" => (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 0x56),
-        "F9" => (MOD_NOREPEAT, 0x78),
-        _ => (MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x20), // Ctrl+Shift+Space
+
+    let mut mods = MOD_NOREPEAT;
+    let mut vk: u32 = 0x20; // Space fallback
+    for part in spec.split('+').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => mods |= MOD_CONTROL,
+            "shift" => mods |= MOD_SHIFT,
+            "alt" => mods |= MOD_ALT,
+            "win" | "meta" | "super" => mods |= MOD_WIN,
+            "space" => vk = 0x20,
+            "enter" | "return" => vk = 0x0D,
+            "tab" => vk = 0x09,
+            "backspace" => vk = 0x08,
+            "insert" => vk = 0x2D,
+            "delete" => vk = 0x2E,
+            "f1" => vk = 0x70,
+            "f2" => vk = 0x71,
+            "f3" => vk = 0x72,
+            "f4" => vk = 0x73,
+            "f5" => vk = 0x74,
+            "f6" => vk = 0x75,
+            "f7" => vk = 0x76,
+            "f8" => vk = 0x77,
+            "f9" => vk = 0x78,
+            "f10" => vk = 0x79,
+            "f11" => vk = 0x7A,
+            "f12" => vk = 0x7B,
+            other if other.len() == 1 => {
+                let b = other.as_bytes()[0].to_ascii_uppercase();
+                if b.is_ascii_alphanumeric() {
+                    vk = b as u32;
+                }
+            }
+            _ => {}
+        }
     }
+    (mods, vk)
 }
 
 #[cfg(not(windows))]
-pub fn spawn_global_hotkey_listener<F>(
+pub fn spawn_global_hotkey_listener<FStart, FStop>(
     _hotkey: &str,
-    _on_trigger: F,
+    _mode: &str,
+    _on_start: FStart,
+    _on_stop: FStop,
 ) -> std::sync::Arc<std::sync::atomic::AtomicBool>
 where
-    F: Fn() + Send + 'static,
+    FStart: Fn() + Send + 'static,
+    FStop: Fn() + Send + 'static,
 {
     std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
 }

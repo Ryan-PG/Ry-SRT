@@ -261,11 +261,13 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
     ui.set_setting_beam(settings.beam as i32);
     ui.set_setting_compact_mode(settings.compact_mode.clone().into());
     ui.set_setting_dictation_hotkey(settings.dictation_hotkey.clone().into());
+    ui.set_setting_dictation_mode(settings.dictation_mode.clone().into());
     ui.set_format_label(settings.output_format.clone().into());
     apply_language(ui, ui_lang);
     refresh_models(ui, &models_dir, &active_model);
 
     let initial_hotkey = settings.dictation_hotkey.clone();
+    let initial_mode = settings.dictation_mode.clone();
     let dictation_enabled = settings.dictation_enabled;
 
     let state = Arc::new(Mutex::new(AppState {
@@ -377,36 +379,20 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         }
     });
 
-    // Global dictation orb + hotkey
+    // Global dictation orb + hotkey (supports Sticky & Hold modes + target window lock)
     let orb = Rc::new(DictationOrbWindow::new().expect("dictation orb"));
     let orb_timer = Rc::new(slint::Timer::default());
-    let toggle_dictation: Rc<dyn Fn()> = {
+
+    let start_dictation: Rc<dyn Fn()> = {
         let state_d = state.clone();
         let orb_d = orb.clone();
         let timer_d = orb_timer.clone();
         let ui_d = ui.as_weak();
         Rc::new(move || {
             let mut g = state_d.lock().unwrap();
-            if let Some(mut rec) = g.dictation_mic.take() {
-                timer_d.stop();
-                let _ = orb_d.hide();
-                let hwnd = g.dictation_target_hwnd;
-                drop(g);
-                rec.stop();
-                let snap = rec.snapshot();
-                let text = if !snap.committed_text.trim().is_empty() {
-                    snap.committed_text
-                } else {
-                    snap.partial_text
-                };
-                if !text.trim().is_empty() {
-                    rysrt_platform::restore_window_focus(hwnd);
-                    std::thread::sleep(std::time::Duration::from_millis(60));
-                    rysrt_platform::type_unicode_text(text.trim());
-                }
+            if g.dictation_mic.is_some() {
                 return;
             }
-
             let target_hwnd = rysrt_platform::active_window_handle();
             let (cx, cy) = rysrt_platform::get_cursor_pos();
             let model_path = g.models_dir.join(format!("{}.tzf", g.settings.model));
@@ -459,32 +445,73 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         })
     };
 
-    {
-        let td = toggle_dictation.clone();
-        orb.on_stop_clicked(move || td());
-    }
-
-    thread_local! {
-        static DICTATION_TOGGLE: std::cell::RefCell<Option<Rc<dyn Fn()>>> = std::cell::RefCell::new(None);
-    }
-    DICTATION_TOGGLE.with(|slot| {
-        *slot.borrow_mut() = Some(toggle_dictation.clone());
-    });
-
-    let start_hotkey_listener = |hk: &str| {
-        rysrt_platform::spawn_global_hotkey_listener(hk, move || {
-            let _ = slint::invoke_from_event_loop(|| {
-                DICTATION_TOGGLE.with(|slot| {
-                    if let Some(cb) = slot.borrow().as_ref() {
-                        cb();
-                    }
-                });
-            });
+    let stop_dictation: Rc<dyn Fn()> = {
+        let state_d = state.clone();
+        let orb_d = orb.clone();
+        let timer_d = orb_timer.clone();
+        Rc::new(move || {
+            let mut g = state_d.lock().unwrap();
+            let Some(mut rec) = g.dictation_mic.take() else {
+                return;
+            };
+            timer_d.stop();
+            let _ = orb_d.hide();
+            let hwnd = g.dictation_target_hwnd;
+            drop(g);
+            rec.stop();
+            let snap = rec.snapshot();
+            let text = if !snap.committed_text.trim().is_empty() {
+                snap.committed_text
+            } else {
+                snap.partial_text
+            };
+            if !text.trim().is_empty() {
+                rysrt_platform::restore_window_focus(hwnd);
+                std::thread::sleep(std::time::Duration::from_millis(75));
+                rysrt_platform::type_unicode_text(text.trim());
+            }
         })
     };
 
+    {
+        let sd = stop_dictation.clone();
+        orb.on_stop_clicked(move || sd());
+    }
+
+    thread_local! {
+        static DICTATION_START: std::cell::RefCell<Option<Rc<dyn Fn()>>> = std::cell::RefCell::new(None);
+        static DICTATION_STOP: std::cell::RefCell<Option<Rc<dyn Fn()>>> = std::cell::RefCell::new(None);
+    }
+    DICTATION_START.with(|slot| *slot.borrow_mut() = Some(start_dictation.clone()));
+    DICTATION_STOP.with(|slot| *slot.borrow_mut() = Some(stop_dictation.clone()));
+
+    let start_hotkey_listener = |hk: &str, mode: &str| {
+        rysrt_platform::spawn_global_hotkey_listener(
+            hk,
+            mode,
+            move || {
+                let _ = slint::invoke_from_event_loop(|| {
+                    DICTATION_START.with(|slot| {
+                        if let Some(cb) = slot.borrow().as_ref() {
+                            cb();
+                        }
+                    });
+                });
+            },
+            move || {
+                let _ = slint::invoke_from_event_loop(|| {
+                    DICTATION_STOP.with(|slot| {
+                        if let Some(cb) = slot.borrow().as_ref() {
+                            cb();
+                        }
+                    });
+                });
+            },
+        )
+    };
+
     if dictation_enabled {
-        let stop = start_hotkey_listener(&initial_hotkey);
+        let stop = start_hotkey_listener(&initial_hotkey, &initial_mode);
         state.lock().unwrap().hotkey_stop = Some(stop);
     }
 
@@ -499,11 +526,32 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             g.settings.dictation_hotkey = hk.to_string();
             let _ = g.settings.save(&g.data_dir);
             if g.settings.dictation_enabled {
-                g.hotkey_stop = Some(start_hotkey_listener(hk.as_str()));
+                let m = g.settings.dictation_mode.clone();
+                g.hotkey_stop = Some(start_hotkey_listener(hk.as_str(), &m));
             }
         }
         if let Some(ui) = ui_weak.upgrade() {
             ui.set_setting_dictation_hotkey(hk);
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
+    ui.on_change_dictation_mode(move |dm| {
+        {
+            let mut g = state_c.lock().unwrap();
+            if let Some(old_stop) = g.hotkey_stop.take() {
+                old_stop.store(true, Ordering::Relaxed);
+            }
+            g.settings.dictation_mode = dm.to_string();
+            let _ = g.settings.save(&g.data_dir);
+            if g.settings.dictation_enabled {
+                let hk = g.settings.dictation_hotkey.clone();
+                g.hotkey_stop = Some(start_hotkey_listener(&hk, dm.as_str()));
+            }
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_setting_dictation_mode(dm);
         }
     });
 
