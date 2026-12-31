@@ -134,14 +134,14 @@ fn run_mic_loop(
     .map_err(|e| e.to_string())?;
     models.set_threads(threads.max(1));
 
-    let chosen_lang = if lang == "auto" || lang.is_empty() {
+    let chosen_lang = if lang.trim().is_empty() || lang.trim().eq_ignore_ascii_case("auto") {
         models
             .langs()
             .first()
             .map(|s| (*s).to_string())
             .ok_or_else(|| "model has no languages".to_string())?
     } else {
-        lang
+        lang.trim().to_string()
     };
 
     let mut session = tinyasr::Session::new(
@@ -168,29 +168,94 @@ fn run_mic_loop(
     let config = device.default_input_config().map_err(|e| e.to_string())?;
     let src_rate = config.sample_rate().0;
     let channels = config.channels() as usize;
+    let sample_format = config.sample_format();
+    let stream_cfg: cpal::StreamConfig = config.into();
     let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(64);
-    let snap_lvl = snapshot.clone();
 
-    let stream = device
-        .build_input_stream(
-            &config.into(),
-            move |data: &[f32], _| {
-                let mut mono = Vec::with_capacity(data.len() / channels.max(1));
-                let mut peak = 0.0_f32;
-                for frame in data.chunks(channels.max(1)) {
-                    let s = frame[0];
-                    peak = peak.max(s.abs());
-                    mono.push(s);
-                }
-                if let Ok(mut g) = snap_lvl.try_lock() {
-                    g.level = peak.max(g.level * 0.8);
-                }
-                let _ = tx.try_send(mono);
-            },
-            |_| {},
-            None,
-        )
-        .map_err(|e| e.to_string())?;
+    fn forward_samples<T: Copy>(
+        data: &[T],
+        channels: usize,
+        to_f32: impl Fn(T) -> f32,
+        snap_lvl: &Arc<Mutex<MicSnapshot>>,
+        tx: &mpsc::SyncSender<Vec<f32>>,
+    ) {
+        let ch = channels.max(1);
+        let mut mono = Vec::with_capacity(data.len() / ch);
+        let mut peak = 0.0_f32;
+        for frame in data.chunks(ch) {
+            let mut sum = 0.0_f32;
+            for &sample in frame {
+                sum += to_f32(sample);
+            }
+            let s = sum / frame.len() as f32;
+            peak = peak.max(s.abs());
+            mono.push(s);
+        }
+        if let Ok(mut g) = snap_lvl.try_lock() {
+            g.level = peak.max(g.level * 0.8);
+        }
+        let _ = tx.try_send(mono);
+    }
+
+    let snap_lvl = snapshot.clone();
+    let stream = match sample_format {
+        cpal::SampleFormat::F32 => {
+            let tx_c = tx.clone();
+            device.build_input_stream(
+                &stream_cfg,
+                move |data: &[f32], _| forward_samples(data, channels, |s| s, &snap_lvl, &tx_c),
+                |_| {},
+                None,
+            )
+        }
+        cpal::SampleFormat::I16 => {
+            let tx_c = tx.clone();
+            device.build_input_stream(
+                &stream_cfg,
+                move |data: &[i16], _| {
+                    forward_samples(data, channels, |s| s as f32 / 32768.0, &snap_lvl, &tx_c)
+                },
+                |_| {},
+                None,
+            )
+        }
+        cpal::SampleFormat::U16 => {
+            let tx_c = tx.clone();
+            device.build_input_stream(
+                &stream_cfg,
+                move |data: &[u16], _| {
+                    forward_samples(
+                        data,
+                        channels,
+                        |s| (s as f32 - 32768.0) / 32768.0,
+                        &snap_lvl,
+                        &tx_c,
+                    )
+                },
+                |_| {},
+                None,
+            )
+        }
+        cpal::SampleFormat::I32 => {
+            let tx_c = tx.clone();
+            device.build_input_stream(
+                &stream_cfg,
+                move |data: &[i32], _| {
+                    forward_samples(
+                        data,
+                        channels,
+                        |s| s as f32 / 2147483648.0,
+                        &snap_lvl,
+                        &tx_c,
+                    )
+                },
+                |_| {},
+                None,
+            )
+        }
+        other => return Err(format!("Unsupported microphone sample format: {other:?}")),
+    }
+    .map_err(|e| e.to_string())?;
 
     stream.play().map_err(|e| e.to_string())?;
     {

@@ -30,6 +30,41 @@ pub fn attach_parent_console() {
 pub fn attach_parent_console() {}
 
 #[cfg(windows)]
+pub fn get_work_area() -> (i32, i32, i32, i32) {
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    unsafe extern "system" {
+        fn SystemParametersInfoW(
+            ui_action: u32,
+            ui_param: u32,
+            pv_param: *mut Rect,
+            f_win_ini: u32,
+        ) -> i32;
+    }
+    const SPI_GETWORKAREA: u32 = 0x0030;
+    let mut r = Rect {
+        left: 0,
+        top: 0,
+        right: 1280,
+        bottom: 800,
+    };
+    unsafe {
+        let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut r, 0);
+    }
+    (r.left, r.top, r.right, r.bottom)
+}
+
+#[cfg(not(windows))]
+pub fn get_work_area() -> (i32, i32, i32, i32) {
+    (0, 0, 1280, 800)
+}
+
+#[cfg(windows)]
 pub fn get_cursor_pos() -> (i32, i32) {
     #[repr(C)]
     struct Point {
@@ -182,6 +217,116 @@ pub fn type_unicode_text(text: &str) {
 
 #[cfg(not(windows))]
 pub fn type_unicode_text(_text: &str) {}
+
+#[cfg(windows)]
+pub fn set_clipboard_text(text: &str) -> bool {
+    unsafe extern "system" {
+        fn OpenClipboard(h_wnd_new_owner: isize) -> i32;
+        fn EmptyClipboard() -> i32;
+        fn GlobalAlloc(u_flags: u32, dw_bytes: usize) -> isize;
+        fn GlobalLock(h_mem: isize) -> *mut u16;
+        fn GlobalUnlock(h_mem: isize) -> i32;
+        fn SetClipboardData(u_format: u32, h_mem: isize) -> isize;
+        fn CloseClipboard() -> i32;
+        fn GlobalFree(h_mem: isize) -> isize;
+    }
+    const CF_UNICODETEXT: u32 = 13;
+    const GMEM_MOVEABLE: u32 = 0x0002;
+    let utf16: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes = utf16.len() * std::mem::size_of::<u16>();
+    unsafe {
+        if OpenClipboard(0) == 0 {
+            return false;
+        }
+        EmptyClipboard();
+        let h_mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if h_mem == 0 {
+            CloseClipboard();
+            return false;
+        }
+        let ptr = GlobalLock(h_mem);
+        if ptr.is_null() {
+            GlobalFree(h_mem);
+            CloseClipboard();
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(utf16.as_ptr(), ptr, utf16.len());
+        GlobalUnlock(h_mem);
+        if SetClipboardData(CF_UNICODETEXT, h_mem) == 0 {
+            GlobalFree(h_mem);
+            CloseClipboard();
+            return false;
+        }
+        CloseClipboard();
+        true
+    }
+}
+
+#[cfg(not(windows))]
+pub fn set_clipboard_text(_text: &str) -> bool {
+    false
+}
+
+#[cfg(windows)]
+pub fn send_paste_hotkey() {
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    struct KeybdInput {
+        w_vk: u16,
+        w_scan: u16,
+        dw_flags: u32,
+        time: u32,
+        dw_extra_info: usize,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    union InputUnion {
+        ki: KeybdInput,
+        _pad: [u8; 32],
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone)]
+    struct Input {
+        r#type: u32,
+        u: InputUnion,
+    }
+    unsafe extern "system" {
+        fn SendInput(c_inputs: u32, p_inputs: *const Input, cb_size: i32) -> u32;
+    }
+    const INPUT_KEYBOARD: u32 = 1;
+    const KEYEVENTF_KEYUP: u32 = 0x0002;
+    const VK_CONTROL: u16 = 0x11;
+    const VK_V: u16 = 0x56;
+
+    let key = |vk: u16, flags: u32| Input {
+        r#type: INPUT_KEYBOARD,
+        u: InputUnion {
+            ki: KeybdInput {
+                w_vk: vk,
+                w_scan: 0,
+                dw_flags: flags,
+                time: 0,
+                dw_extra_info: 0,
+            },
+        },
+    };
+    let inputs = [
+        key(VK_CONTROL, 0),
+        key(VK_V, 0),
+        key(VK_V, KEYEVENTF_KEYUP),
+        key(VK_CONTROL, KEYEVENTF_KEYUP),
+    ];
+    unsafe {
+        SendInput(
+            inputs.len() as u32,
+            inputs.as_ptr(),
+            std::mem::size_of::<Input>() as i32,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub fn send_paste_hotkey() {}
 
 #[cfg(windows)]
 pub fn apply_window_glass(hwnd: isize) {

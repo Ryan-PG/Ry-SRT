@@ -214,7 +214,7 @@ where
     .map_err(|e| MediaError::Engine(e.to_string()))?;
     models.set_threads(threads.max(1));
 
-    let chosen_lang = if lang == "auto" || lang.is_empty() {
+    let chosen_lang = if lang.trim().is_empty() || lang.trim().eq_ignore_ascii_case("auto") {
         models
             .langs()
             .first()
@@ -510,7 +510,7 @@ where
     .map_err(|e| MediaError::Engine(e.to_string()))?;
     models.set_threads(threads.max(1));
 
-    let chosen_lang = if lang == "auto" || lang.is_empty() {
+    let chosen_lang = if lang.trim().is_empty() || lang.trim().eq_ignore_ascii_case("auto") {
         models
             .langs()
             .first()

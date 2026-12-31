@@ -12,13 +12,14 @@ use rysrt_core::models::{
     CATALOG, SILERO_VAD_NAME, fetch_model, import_model, model_languages, valid_model_file,
 };
 use rysrt_core::queue::{JobStatus, QueueStore};
-use rysrt_core::recorder::MicRecorder;
+use rysrt_core::recorder::{MicRecorder, list_input_devices};
 use rysrt_core::settings::{AppSettings, resolve_data_dirs};
 use rysrt_core::status::{
     ControlCommand, STATUS_SCHEMA_VERSION, StatusSnapshot, clear_worker_lock, now_iso8601,
     poll_control_commands, read_status_safe, send_control_command, write_status_atomic,
     write_worker_lock,
 };
+use rysrt_core::translate::{TranslateConfig, translate_srt_file};
 use slint::{ComponentHandle, ModelRc, PhysicalPosition, VecModel};
 use std::io::Write;
 use std::path::PathBuf;
@@ -33,6 +34,9 @@ slint::include_modules!();
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
+
+    /// Optional media or subtitle file to open directly in the main window
+    file: Option<PathBuf>,
 
     /// Smoke test: build the window and exit cleanly
     #[arg(long)]
@@ -60,8 +64,8 @@ enum Commands {
     Generate {
         #[arg(required = true)]
         files: Vec<PathBuf>,
-        #[arg(long, default_value = "auto")]
-        language: String,
+        #[arg(long)]
+        language: Option<String>,
         #[arg(long, default_value = "srt")]
         format: String,
         #[arg(long = "translate-to")]
@@ -258,7 +262,12 @@ struct AppState {
     preview_cancel: Option<Arc<AtomicBool>>,
 }
 
-fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
+fn wire_app(
+    ui: &MainWindow,
+    data_dir: PathBuf,
+    models_dir: PathBuf,
+    initial_file: Option<PathBuf>,
+) {
     let settings = AppSettings::load_or_migrate(&data_dir);
     let queue = QueueStore::load_and_recover(&data_dir);
     let ui_lang = Lang::from_code(&settings.ui_language);
@@ -274,6 +283,18 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
     ui.set_setting_dictation_hotkey(settings.dictation_hotkey.clone().into());
     ui.set_setting_dictation_mode(settings.dictation_mode.clone().into());
     ui.set_setting_shell_menu(settings.shell_context_menu);
+    ui.set_setting_shell_lang(settings.shell_default_language.clone().into());
+    ui.set_setting_mic_device(settings.mic_device.clone().into());
+    ui.set_setting_mic_model(settings.mic_model.clone().into());
+    let mut mic_devs = vec![slint::SharedString::from("System default")];
+    for d in list_input_devices() {
+        mic_devs.push(d.into());
+    }
+    ui.set_available_mic_devices(ModelRc::new(VecModel::from(mic_devs)));
+    ui.set_setting_translate_base_url(settings.translate_base_url.clone().into());
+    ui.set_setting_translate_api_key(settings.translate_api_key.clone().into());
+    ui.set_setting_translate_model(settings.translate_model.clone().into());
+    ui.set_setting_translate_target(settings.translate_target_lang.clone().into());
     ui.set_format_label(settings.output_format.clone().into());
     apply_language(ui, ui_lang);
     refresh_models(ui, &models_dir, &active_model);
@@ -435,8 +456,15 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 return;
             }
             let target_hwnd = rysrt_platform::active_window_handle();
-            let (cx, cy) = rysrt_platform::get_cursor_pos();
-            let model_path = g.models_dir.join(format!("{}.tzf", g.settings.model));
+            let effective_model = if g.settings.mic_model.trim().is_empty()
+                || g.settings.mic_model.eq_ignore_ascii_case("auto")
+            {
+                &g.settings.model
+            } else {
+                &g.settings.mic_model
+            };
+            let is_rtl = g.settings.ui_language == "fa";
+            let model_path = g.models_dir.join(format!("{effective_model}.tzf"));
             let vad_path = g.models_dir.join(SILERO_VAD_NAME);
             let out_dir = g.data_dir.join("subtitles");
             match MicRecorder::start(
@@ -452,9 +480,15 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 Ok(rec) => {
                     g.dictation_target_hwnd = target_hwnd;
                     g.dictation_mic = Some(rec);
-                    orb_d
-                        .window()
-                        .set_position(PhysicalPosition::new(cx + 18, cy + 18));
+                    let (wa_l, wa_t, wa_r, wa_b) = rysrt_platform::get_work_area();
+                    let s = orb_d.window().scale_factor();
+                    let pw = (440.0 * s) as i32;
+                    let ph = (52.0 * s) as i32;
+                    let x = wa_l + ((wa_r - wa_l) - pw) / 2;
+                    let y = (wa_b - ph - (24.0 * s) as i32).max(wa_t);
+                    orb_d.window().set_position(PhysicalPosition::new(x, y));
+                    orb_d.set_is_rtl(is_rtl);
+                    orb_d.set_live_text("".into());
                     let _ = orb_d.show();
                     rysrt_platform::restore_window_focus(target_hwnd);
 
@@ -462,17 +496,29 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                     let st_t = state_d.clone();
                     timer_d.start(
                         slint::TimerMode::Repeated,
-                        std::time::Duration::from_millis(60),
+                        std::time::Duration::from_millis(80),
                         move || {
-                            let lvl = st_t
+                            let snap = st_t
                                 .lock()
                                 .unwrap()
                                 .dictation_mic
                                 .as_ref()
-                                .map(|m| m.snapshot().level)
-                                .unwrap_or(0.0);
-                            if let Some(o) = orb_w.upgrade() {
-                                o.set_level((lvl * 4.5).clamp(0.15, 1.0));
+                                .map(|m| m.snapshot());
+                            if let (Some(snap), Some(o)) = (snap, orb_w.upgrade()) {
+                                o.set_level((snap.level * 4.5).clamp(0.15, 1.0));
+                                let live = if let Some(err) = snap.error {
+                                    err
+                                } else {
+                                    let mut t = snap.committed_text;
+                                    if !snap.partial_text.is_empty() {
+                                        if !t.is_empty() {
+                                            t.push(' ');
+                                        }
+                                        t.push_str(&snap.partial_text);
+                                    }
+                                    t
+                                };
+                                o.set_live_text(live.into());
                             }
                         },
                     );
@@ -507,9 +553,11 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 snap.partial_text
             };
             if !text.trim().is_empty() {
+                let clean = text.trim();
+                rysrt_platform::set_clipboard_text(clean);
                 rysrt_platform::restore_window_focus(hwnd);
                 std::thread::sleep(std::time::Duration::from_millis(75));
-                rysrt_platform::type_unicode_text(text.trim());
+                rysrt_platform::send_paste_hotkey();
             }
         })
     };
@@ -620,6 +668,72 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
 
     let ui_weak = ui.as_weak();
     let state_c = state.clone();
+    ui.on_change_shell_lang(move |lang| {
+        let clean = lang.trim().to_string();
+        let val = if clean.is_empty() {
+            "auto".to_string()
+        } else {
+            clean
+        };
+        {
+            let mut g = state_c.lock().unwrap();
+            g.settings.shell_default_language = val.clone();
+            let _ = g.settings.save(&g.data_dir);
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_setting_shell_lang(val.into());
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
+    ui.on_change_mic_device(move |dev| {
+        {
+            let mut g = state_c.lock().unwrap();
+            g.settings.mic_device = dev.to_string();
+            let _ = g.settings.save(&g.data_dir);
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_setting_mic_device(dev);
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
+    ui.on_change_mic_model(move |m| {
+        {
+            let mut g = state_c.lock().unwrap();
+            g.settings.mic_model = m.to_string();
+            let _ = g.settings.save(&g.data_dir);
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_setting_mic_model(m);
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    ui.on_refresh_mic_devices(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            let mut devs = vec![slint::SharedString::from("System default")];
+            for d in list_input_devices() {
+                devs.push(d.into());
+            }
+            ui.set_available_mic_devices(ModelRc::new(VecModel::from(devs)));
+        }
+    });
+
+    let state_c = state.clone();
+    ui.on_change_translate_settings(move |base_url, api_key, model, target| {
+        let mut g = state_c.lock().unwrap();
+        g.settings.translate_base_url = base_url.to_string();
+        g.settings.translate_api_key = api_key.to_string();
+        g.settings.translate_model = model.to_string();
+        g.settings.translate_target_lang = target.to_string();
+        let _ = g.settings.save(&g.data_dir);
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
     ui.on_reset_settings_clicked(move || {
         let (mdir, active) = {
             let mut g = state_c.lock().unwrap();
@@ -636,6 +750,13 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             ui.set_setting_beam(4);
             ui.set_setting_compact_mode("auto".into());
             ui.set_setting_shell_menu(true);
+            ui.set_setting_shell_lang("auto".into());
+            ui.set_setting_mic_device("".into());
+            ui.set_setting_mic_model("auto".into());
+            ui.set_setting_translate_base_url("https://api.openai.com/v1".into());
+            ui.set_setting_translate_api_key("".into());
+            ui.set_setting_translate_model("gpt-4o-mini".into());
+            ui.set_setting_translate_target("Persian".into());
             refresh_models(&ui, &mdir, &active);
         }
     });
@@ -671,6 +792,11 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 .and_then(|s| s.to_str())
                 .unwrap_or("media")
                 .to_string();
+            let is_srt = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|s| s.eq_ignore_ascii_case("srt"))
+                .unwrap_or(false);
             {
                 let mut g = state_l.lock().unwrap();
                 if let Some(p) = g.player.take() {
@@ -681,10 +807,14 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 }
                 g.preview_cues.lock().unwrap().clear();
                 g.selected_file = Some(path.clone());
+                if is_srt {
+                    g.last_srt = Some(path.clone());
+                }
             }
             if let Some(ui) = ui_l.upgrade() {
                 ui.set_active_view("home".into());
                 ui.set_has_file(true);
+                ui.set_is_srt_file(is_srt);
                 ui.set_is_complete(false);
                 ui.set_is_playing(false);
                 ui.set_is_drag_over(false);
@@ -692,7 +822,10 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
                 ui.set_has_preview_image(false);
                 ui.set_error_message("".into());
                 ui.set_filename(name.into());
-                ui.set_duration_text("…".into());
+                ui.set_duration_text(if is_srt { "SRT" } else { "…" }.into());
+            }
+            if is_srt {
+                return;
             }
             let ui_bg = ui_l.clone();
             let thumb_out =
@@ -720,6 +853,10 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             });
         })
     };
+
+    if let Some(p) = initial_file {
+        load_file(p);
+    }
 
     {
         use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
@@ -781,7 +918,14 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         let Some(media_path) = g.selected_file.clone() else {
             return;
         };
-        let model_path = g.models_dir.join(format!("{}.tzf", g.settings.model));
+        let effective_model = if g.settings.mic_model.trim().is_empty()
+            || g.settings.mic_model.eq_ignore_ascii_case("auto")
+        {
+            &g.settings.model
+        } else {
+            &g.settings.mic_model
+        };
+        let model_path = g.models_dir.join(format!("{effective_model}.tzf"));
         let vad_path = g.models_dir.join(SILERO_VAD_NAME);
         let lang = g.settings.spoken_language.clone();
         let threads = g.settings.threads;
@@ -1122,6 +1266,102 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             open_in_os(srt);
         }
     });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
+    ui.on_translate_srt_clicked(move || {
+        let (srt_path, cfg) = {
+            let g = state_c.lock().unwrap();
+            let path = g
+                .last_srt
+                .clone()
+                .filter(|p| {
+                    p.extension()
+                        .and_then(|s| s.to_str())
+                        .map(|s| s.eq_ignore_ascii_case("srt"))
+                        .unwrap_or(false)
+                })
+                .or_else(|| {
+                    g.selected_file.clone().filter(|p| {
+                        p.extension()
+                            .and_then(|s| s.to_str())
+                            .map(|s| s.eq_ignore_ascii_case("srt"))
+                            .unwrap_or(false)
+                    })
+                });
+            let Some(p) = path else {
+                if let Some(ui) = ui_weak.upgrade() {
+                    ui.set_error_message("No .srt file available to translate.".into());
+                }
+                return;
+            };
+            let cfg = TranslateConfig {
+                base_url: g.settings.translate_base_url.clone(),
+                api_key: g.settings.translate_api_key.clone(),
+                model: g.settings.translate_model.clone(),
+                target_language: g.settings.translate_target_lang.clone(),
+            };
+            (p, cfg)
+        };
+
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_is_working(true);
+            ui.set_is_paused(false);
+            ui.set_is_complete(false);
+            ui.set_error_message("".into());
+            ui.set_progress_value(0.05);
+            ui.set_progress_percent(5);
+            ui.set_stage_text("Translating".into());
+        }
+
+        let ui_bg = ui_weak.clone();
+        let st_bg = state_c.clone();
+        std::thread::spawn(move || {
+            let ui_p = ui_bg.clone();
+            let res = translate_srt_file(&srt_path, &cfg, |done, total| {
+                let frac = if total > 0 {
+                    (done as f32 / total as f32).clamp(0.05, 0.99)
+                } else {
+                    0.5
+                };
+                let pct = (frac * 100.0).round() as i32;
+                let stage = format!("Translating {done}/{total}");
+                let _ = slint::invoke_from_event_loop({
+                    let ui_p = ui_p.clone();
+                    move || {
+                        if let Some(ui) = ui_p.upgrade() {
+                            ui.set_stage_text(stage.into());
+                            ui.set_progress_value(frac);
+                            ui.set_progress_percent(pct);
+                        }
+                    }
+                });
+            });
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = ui_bg.upgrade() {
+                    ui.set_is_working(false);
+                    match res {
+                        Ok(out) => {
+                            let name = out
+                                .output_path
+                                .file_name()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or("translated.srt")
+                                .to_string();
+                            st_bg.lock().unwrap().last_srt = Some(out.output_path);
+                            ui.set_is_complete(true);
+                            ui.set_output_summary(
+                                format!("{} cues → {}", out.cue_count, name).into(),
+                            );
+                        }
+                        Err(e) => {
+                            ui.set_error_message(e.to_string().into());
+                        }
+                    }
+                }
+            });
+        });
+    });
     let state_c = state.clone();
     ui.on_open_folder_clicked(move || {
         let g = state_c.lock().unwrap();
@@ -1142,6 +1382,7 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         let mdir = state_c.lock().unwrap().models_dir.clone();
         if let Some(ui) = ui_weak.upgrade() {
             ui.set_model_downloading(true);
+            ui.set_downloading_model_id(id.clone());
             ui.set_model_download_progress(0.0);
             ui.set_model_download_status(format!("Downloading {id}…").into());
         }
@@ -1170,6 +1411,7 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = ui_bg.upgrade() {
                     ui.set_model_downloading(false);
+                    ui.set_downloading_model_id("".into());
                     if let Err(e) = r1.and(r2) {
                         ui.set_error_message(e.to_string().into());
                     } else {
@@ -1257,7 +1499,14 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
             }
             return;
         }
-        let model_path = g.models_dir.join(format!("{}.tzf", g.settings.model));
+        let effective_model = if g.settings.mic_model.trim().is_empty()
+            || g.settings.mic_model.eq_ignore_ascii_case("auto")
+        {
+            &g.settings.model
+        } else {
+            &g.settings.mic_model
+        };
+        let model_path = g.models_dir.join(format!("{effective_model}.tzf"));
         let vad_path = g.models_dir.join(SILERO_VAD_NAME);
         let out_dir = g.data_dir.join("subtitles");
         match MicRecorder::start(
@@ -1502,9 +1751,29 @@ fn run_cli_command(cmd: Commands, data_dir: PathBuf, models_dir: PathBuf) -> i32
             eprintln!("No completed output found for job {job}");
             1
         }
-        Commands::Translate { file: _, target: _ } => {
-            eprintln!("Subtitle translation is currently disabled/deferred in this build.");
-            4
+        Commands::Translate { file, target } => {
+            let cfg = TranslateConfig {
+                base_url: settings.translate_base_url.clone(),
+                api_key: settings.translate_api_key.clone(),
+                model: settings.translate_model.clone(),
+                target_language: if target.trim().is_empty() {
+                    settings.translate_target_lang.clone()
+                } else {
+                    target
+                },
+            };
+            match translate_srt_file(&file, &cfg, |done, total| {
+                eprintln!("Translating {done}/{total} cues...");
+            }) {
+                Ok(out) => {
+                    println!("{}", out.output_path.display());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("translate error: {e}");
+                    1
+                }
+            }
         }
         Commands::Shell { action } => match action {
             ShellCmd::Install | ShellCmd::Repair => {
@@ -1549,8 +1818,17 @@ fn run_cli_command(cmd: Commands, data_dir: PathBuf, models_dir: PathBuf) -> i32
             language,
             format,
             translate_to,
-            compact: _,
+            compact,
         } => {
+            let language = language
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| {
+                    if settings.shell_default_language.trim().is_empty() {
+                        "auto".to_string()
+                    } else {
+                        settings.shell_default_language.clone()
+                    }
+                });
             if let Some(t) = translate_to {
                 if !t.eq_ignore_ascii_case("off") && !t.is_empty() {
                     eprintln!(
@@ -1568,6 +1846,206 @@ fn run_cli_command(cmd: Commands, data_dir: PathBuf, models_dir: PathBuf) -> i32
             let model_path = models_dir.join(format!("{}.tzf", settings.model));
             let vad_path = models_dir.join(SILERO_VAD_NAME);
             let mut q = QueueStore::load_and_recover(&data_dir);
+
+            if compact {
+                let Ok(card) = CompactCardWindow::new() else {
+                    return 1;
+                };
+                let (wa_l, wa_t, wa_r, wa_b) = rysrt_platform::get_work_area();
+                let scale = card.window().scale_factor();
+                let card_w = (306.0 * scale) as i32;
+                let card_h = (172.0 * scale) as i32;
+                let margin = (20.0 * scale) as i32;
+                card.window().set_position(PhysicalPosition::new(
+                    (wa_r - card_w - margin).max(wa_l),
+                    (wa_b - card_h - margin).max(wa_t),
+                ));
+                let first_name = files
+                    .first()
+                    .and_then(|p| p.file_name())
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Media")
+                    .to_string();
+                card.set_is_rtl(settings.ui_language == "fa");
+                card.set_filename(first_name.into());
+                card.set_stage_text("Loading model".into());
+                card.set_percent(2);
+                card.set_progress(0.02);
+                card.set_eta_text("".into());
+
+                let cancel = Arc::new(AtomicBool::new(false));
+                let pause = Arc::new(AtomicBool::new(false));
+
+                let cw = card.as_weak();
+                card.on_drag_window(move |dx, dy| {
+                    if let Some(c) = cw.upgrade() {
+                        let s = c.window().scale_factor();
+                        let pos = c.window().position();
+                        c.window().set_position(PhysicalPosition::new(
+                            pos.x + (dx * s) as i32,
+                            pos.y + (dy * s) as i32,
+                        ));
+                    }
+                });
+
+                let cw = card.as_weak();
+                let pause_btn = pause.clone();
+                card.on_pause_resume_clicked(move || {
+                    let next = !pause_btn.load(Ordering::Relaxed);
+                    pause_btn.store(next, Ordering::Relaxed);
+                    if let Some(c) = cw.upgrade() {
+                        c.set_is_paused(next);
+                    }
+                });
+
+                let cancel_btn = cancel.clone();
+                let cw = card.as_weak();
+                card.on_stop_clicked(move || {
+                    cancel_btn.store(true, Ordering::Relaxed);
+                    if let Some(c) = cw.upgrade() {
+                        c.set_stage_text("Cancelling…".into());
+                        c.set_can_pause(false);
+                    }
+                });
+
+                let first_file = files.first().cloned();
+                card.on_open_main_clicked(move || {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let mut cmd = std::process::Command::new(exe);
+                        if let Some(f) = &first_file {
+                            cmd.arg(f);
+                        }
+                        let _ = cmd.spawn();
+                    }
+                });
+
+                let cw_bg = card.as_weak();
+                let exit_code = Arc::new(std::sync::atomic::AtomicI32::new(0));
+                let exit_bg = exit_code.clone();
+                std::thread::spawn(move || {
+                    for file in files {
+                        if cancel.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let fname = file
+                            .file_name()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("Media")
+                            .to_string();
+                        let _ = slint::invoke_from_event_loop({
+                            let cw = cw_bg.clone();
+                            move || {
+                                if let Some(c) = cw.upgrade() {
+                                    c.set_filename(fname.into());
+                                    c.set_stage_text("Loading model".into());
+                                    c.set_percent(2);
+                                    c.set_progress(0.02);
+                                }
+                            }
+                        });
+                        let job = q.enqueue(
+                            file.clone(),
+                            settings.model.clone(),
+                            language.clone(),
+                            format.clone(),
+                        );
+                        let _ = q.save(&data_dir);
+                        let _ = write_worker_lock(&data_dir, &job.id);
+                        let res = transcribe_file_controlled(
+                            &file,
+                            &model_path,
+                            &vad_path,
+                            &language,
+                            settings.beam,
+                            settings.threads,
+                            &settings.subtitle,
+                            &format,
+                            cancel.clone(),
+                            pause.clone(),
+                            &mut |ev| {
+                                let pct = (ev.fraction * 100.0).round().clamp(0.0, 100.0) as u8;
+                                let stg = ev.stage.clone();
+                                let frac = ev.fraction;
+                                let _ = slint::invoke_from_event_loop({
+                                    let cw = cw_bg.clone();
+                                    move || {
+                                        if let Some(c) = cw.upgrade() {
+                                            c.set_stage_text(stg.into());
+                                            c.set_percent(pct as i32);
+                                            c.set_progress(frac);
+                                        }
+                                    }
+                                });
+                            },
+                        );
+                        clear_worker_lock(&data_dir);
+                        match res {
+                            Ok(out) => {
+                                let srt_written = out.srt_path.is_file();
+                                if let Some(j) = q.find_mut(&job.id) {
+                                    j.status = if out.complete {
+                                        JobStatus::Completed
+                                    } else {
+                                        JobStatus::Cancelled
+                                    };
+                                    j.progress = Some(100);
+                                    j.output_srt = if srt_written {
+                                        Some(out.srt_path.clone())
+                                    } else {
+                                        None
+                                    };
+                                    j.output_txt = out.txt_path.clone();
+                                }
+                                let _ = q.save(&data_dir);
+                            }
+                            Err(e) => {
+                                exit_bg.store(1, Ordering::Relaxed);
+                                let err_msg = e.to_string();
+                                let _ = slint::invoke_from_event_loop({
+                                    let cw = cw_bg.clone();
+                                    move || {
+                                        if let Some(c) = cw.upgrade() {
+                                            c.set_stage_text(err_msg.into());
+                                            c.set_can_pause(false);
+                                        }
+                                    }
+                                });
+                                std::thread::sleep(std::time::Duration::from_millis(2500));
+                                let _ = slint::invoke_from_event_loop(|| {
+                                    let _ = slint::quit_event_loop();
+                                });
+                                return;
+                            }
+                        }
+                    }
+                    let done_label = if cancel.load(Ordering::Relaxed) {
+                        "Cancelled"
+                    } else {
+                        "Done"
+                    };
+                    let _ = slint::invoke_from_event_loop({
+                        let cw = cw_bg.clone();
+                        move || {
+                            if let Some(c) = cw.upgrade() {
+                                c.set_stage_text(done_label.into());
+                                c.set_percent(100);
+                                c.set_progress(1.0);
+                                c.set_can_pause(false);
+                            }
+                            slint::Timer::single_shot(
+                                std::time::Duration::from_millis(1200),
+                                || {
+                                    let _ = slint::quit_event_loop();
+                                },
+                            );
+                        }
+                    });
+                });
+
+                let _ = card.show();
+                let _ = slint::run_event_loop_until_quit();
+                return exit_code.load(Ordering::Relaxed);
+            }
 
             for file in files {
                 let job = q.enqueue(
@@ -1772,7 +2250,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             other => {
                 let ui = MainWindow::new()?;
-                wire_app(&ui, data_dir, models_dir);
+                wire_app(&ui, data_dir, models_dir, None);
                 if cli.rtl {
                     apply_language(&ui, Lang::Fa);
                 }
@@ -1839,7 +2317,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let ui = MainWindow::new()?;
-    wire_app(&ui, data_dir, models_dir);
+    wire_app(&ui, data_dir, models_dir, cli.file.clone());
 
     if cli.smoke_test {
         let uw = ui.as_weak();

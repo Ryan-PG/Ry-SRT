@@ -286,60 +286,106 @@ export component CompactPillWindow inherits Window {
 
 export component DictationOrbWindow inherits Window {
     title: "RySRT Dictation";
-    width: 44px;
-    height: 44px;
+    width: 440px;
+    height: 52px;
     no-frame: true;
     always-on-top: true;
     background: transparent;
 
     in-out property <float> level: 0.25;
+    in-out property <string> live-text: "Listening…";
+    in-out property <bool> is-rtl: false;
     callback stop-clicked();
 
     Rectangle {
-        width: 38px;
-        height: 38px;
-        x: 3px;
-        y: 3px;
-        border-radius: 19px;
-        background: orb-ta.has-hover ? #eb5d58 : #e2504c;
-        border-width: 1px;
-        border-color: rgba(255, 255, 255, 0.22);
+        width: 100%;
+        height: 100%;
+        border-radius: 26px;
+        background: Theme.window-bg;
+        border-width: 1.2px;
+        border-color: Theme.window-border;
+        clip: true;
 
         HorizontalLayout {
-            spacing: 3px;
-            alignment: center;
+            padding-left: 14px;
+            padding-right: 10px;
+            spacing: 12px;
+            alignment: space-between;
+
+            // Animated red/peach voice level pill badge
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 15px;
+                background: #e2504c;
+
+                HorizontalLayout {
+                    spacing: 2.5px;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 2.5px;
+                        height: 5px + 7px * clamp(root.level, 0.0, 1.0);
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 1.2px;
+                        background: #ffffff;
+                        animate height { duration: 80ms; }
+                    }
+                    Rectangle {
+                        width: 2.5px;
+                        height: 8px + 10px * clamp(root.level, 0.0, 1.0);
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 1.2px;
+                        background: #ffffff;
+                        animate height { duration: 80ms; }
+                    }
+                    Rectangle {
+                        width: 2.5px;
+                        height: 5px + 7px * clamp(root.level, 0.0, 1.0);
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 1.2px;
+                        background: #ffffff;
+                        animate height { duration: 80ms; }
+                    }
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.live-text == "" ? "Listening…" : root.live-text;
+                color: root.live-text == "" ? Theme.text-muted : Theme.text-primary;
+                font-size: 13px;
+                horizontal-alignment: root.is-rtl ? right : left;
+                vertical-alignment: center;
+                overflow: elide;
+            }
 
             Rectangle {
-                width: 3px;
-                height: 6px + 8px * clamp(root.level, 0.0, 1.0);
+                width: 30px;
+                height: 30px;
                 y: (parent.height - self.height) / 2;
-                border-radius: 1.5px;
-                background: #ffffff;
-                animate height { duration: 90ms; }
-            }
-            Rectangle {
-                width: 3px;
-                height: 10px + 10px * clamp(root.level, 0.0, 1.0);
-                y: (parent.height - self.height) / 2;
-                border-radius: 1.5px;
-                background: #ffffff;
-                animate height { duration: 90ms; }
-            }
-            Rectangle {
-                width: 3px;
-                height: 6px + 8px * clamp(root.level, 0.0, 1.0);
-                y: (parent.height - self.height) / 2;
-                border-radius: 1.5px;
-                background: #ffffff;
-                animate height { duration: 90ms; }
-            }
-        }
+                border-radius: 15px;
+                background: orb-ta.pressed ? Theme.card-border : (orb-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
+                border-width: 1px;
+                border-color: Theme.card-border;
 
-        orb-ta := TouchArea {
-            mouse-cursor: pointer;
-            accessible-role: button;
-            accessible-label: "Stop dictation";
-            clicked => { root.stop-clicked(); }
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 2px;
+                    background: #e2504c;
+                }
+
+                orb-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: "Stop dictation";
+                    clicked => { root.stop-clicked(); }
+                }
+            }
         }
     }
 }
