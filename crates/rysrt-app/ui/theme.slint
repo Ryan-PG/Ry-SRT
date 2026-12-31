@@ -1,8 +1,11 @@
 export global Theme {
     in-out property <bool> dark: true;
     in-out property <bool> reduced-motion: false;
+    in-out property <float> glass-opacity: 0.86;
 
-    out property <color> window-bg: dark ? #1e1f24 : #f6f7f9;
+    out property <color> window-bg: dark
+        ? rgba(30, 31, 36, clamp(glass-opacity, 0.55, 1.0))
+        : rgba(246, 247, 249, clamp(glass-opacity, 0.55, 1.0));
     out property <color> window-border: dark ? #383a42 : #dcdfe6;
     out property <color> divider: dark ? #2b2d34 : #e6e8ee;
     out property <color> card-bg: dark ? #25272e : #ffffff;

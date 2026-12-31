@@ -184,6 +184,46 @@ pub fn type_unicode_text(text: &str) {
 pub fn type_unicode_text(_text: &str) {}
 
 #[cfg(windows)]
+pub fn apply_window_glass(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: isize,
+            dw_attribute: u32,
+            pv_attribute: *const std::ffi::c_void,
+            cb_attribute: u32,
+        ) -> i32;
+    }
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: u32 = 2;
+    const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
+    const DWMSBT_TRANSIENTWINDOW: u32 = 3; // Acrylic glass
+
+    unsafe {
+        let corner = DWMWCP_ROUND;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&corner as *const u32).cast(),
+            4,
+        );
+        let backdrop = DWMSBT_TRANSIENTWINDOW;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            (&backdrop as *const u32).cast(),
+            4,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub fn apply_window_glass(_hwnd: isize) {}
+
+#[cfg(windows)]
 pub fn spawn_global_hotkey_listener<FStart, FStop>(
     hotkey: &str,
     mode: &str,

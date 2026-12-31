@@ -257,6 +257,7 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
 
     ui.set_dark_mode(dark);
     ui.set_setting_theme(settings.ui_theme.clone().into());
+    ui.set_setting_glass_opacity(settings.glass_opacity);
     ui.set_setting_threads(settings.threads as i32);
     ui.set_setting_beam(settings.beam as i32);
     ui.set_setting_compact_mode(settings.compact_mode.clone().into());
@@ -312,6 +313,19 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
     });
 
     let ui_weak = ui.as_weak();
+    ui.on_resize_window(move |dw, dh| {
+        if let Some(ui) = ui_weak.upgrade() {
+            let scale = ui.window().scale_factor();
+            let sz = ui.window().size();
+            let min_w = (460.0 * scale) as u32;
+            let min_h = (480.0 * scale) as u32;
+            let new_w = ((sz.width as i32) + (dw * scale) as i32).max(min_w as i32) as u32;
+            let new_h = ((sz.height as i32) + (dh * scale) as i32).max(min_h as i32) as u32;
+            ui.window().set_size(slint::PhysicalSize::new(new_w, new_h));
+        }
+    });
+
+    let ui_weak = ui.as_weak();
     let state_c = state.clone();
     ui.on_change_ui_lang(move |code| {
         let (mdir, active) = {
@@ -337,6 +351,19 @@ fn wire_app(ui: &MainWindow, data_dir: PathBuf, models_dir: PathBuf) {
         if let Some(ui) = ui_weak.upgrade() {
             ui.set_setting_theme(mode.clone());
             ui.set_dark_mode(mode.as_str() != "light");
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_c = state.clone();
+    ui.on_change_glass_opacity(move |op| {
+        {
+            let mut g = state_c.lock().unwrap();
+            g.settings.glass_opacity = op;
+            let _ = g.settings.save(&g.data_dir);
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_setting_glass_opacity(op);
         }
     });
 
@@ -1610,6 +1637,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     ui.show()?;
+    let hwnd = rysrt_platform::active_window_handle();
+    rysrt_platform::apply_window_glass(hwnd);
     slint::run_event_loop_until_quit()?;
     tray_stop.store(true, Ordering::Relaxed);
     Ok(())

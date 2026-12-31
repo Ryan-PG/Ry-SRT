@@ -81,6 +81,7 @@ export component MainWindow inherits Window {
     // Settings values
     in-out property <string> setting-ui-lang: "en";
     in-out property <string> setting-theme: "dark";
+    in-out property <float> setting-glass-opacity: 0.86;
     in-out property <bool> setting-reduced-motion: false;
     in-out property <int> setting-threads: 2;
     in-out property <int> setting-beam: 4;
@@ -117,6 +118,7 @@ export component MainWindow inherits Window {
     callback minimize-clicked();
     callback close-clicked();
     callback drag-window(length, length);
+    callback resize-window(length, length);
     callback browse-clicked();
     callback generate-clicked();
     callback play-clicked();
@@ -138,6 +140,7 @@ export component MainWindow inherits Window {
     callback save-mic-txt-clicked();
     callback change-ui-lang(string);
     callback change-theme(string);
+    callback change-glass-opacity(float);
     callback change-threads(int);
     callback change-beam(int);
     callback change-low-cpu(bool);
@@ -150,6 +153,9 @@ export component MainWindow inherits Window {
     // Sync Theme.dark
     changed dark-mode => {
         Theme.dark = root.dark-mode;
+    }
+    changed setting-glass-opacity => {
+        Theme.glass-opacity = root.setting-glass-opacity;
     }
 
     // Popups
@@ -368,7 +374,7 @@ export component MainWindow inherits Window {
                                 }
                             }
 
-                            // Settings
+                            // Settings (crisp tune/sliders icon)
                             Rectangle {
                                 width: 28px;
                                 height: 28px;
@@ -377,9 +383,9 @@ export component MainWindow inherits Window {
                                 background: root.active-view == "settings" ? Theme.hover-bg : (settings-ta.has-hover ? Theme.hover-bg : transparent);
                                 Path {
                                     width: 16px; height: 16px; x: 6px; y: 6px;
-                                    stroke: Theme.text-secondary; stroke-width: 1.6px; fill: transparent;
+                                    stroke: Theme.text-secondary; stroke-width: 1.8px; fill: transparent;
                                     viewbox-width: 24; viewbox-height: 24;
-                                    commands: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-2.1a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V19a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H5a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H11a1.6 1.6 0 0 0 1-1.5V5a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V11a1.6 1.6 0 0 0 1.5 1H19a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z";
+                                    commands: "M4 8h9 M17 8h3 M13 5v6 M4 16h4 M12 16h8 M8 13v6";
                                 }
                                 settings-ta := TouchArea {
                                     accessible-role: button;
@@ -718,102 +724,42 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    // Language Row (Spoken language -> Translate to)
-                    HorizontalLayout {
-                        spacing: 10px;
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 5px;
-                            Text {
-                                text: root.is-rtl ? root.lbl-translate : root.lbl-spoken;
-                                color: Theme.text-muted;
-                                font-size: 11.5px;
-                                horizontal-alignment: root.is-rtl ? right : left;
-                            }
-                            Rectangle {
-                                height: 34px;
-                                border-radius: 9px;
-                                background: root.is-rtl ? Theme.card-bg-muted : (lang-dd-ta.has-hover ? Theme.hover-bg : Theme.card-bg);
-                                border-width: 1px;
-                                border-color: Theme.card-border;
-                                opacity: root.is-rtl ? 0.72 : 1.0;
-
-                                HorizontalLayout {
-                                    padding-left: 12px; padding-right: 12px;
-                                    alignment: space-between;
-                                    Text {
-                                        text: root.is-rtl ? root.translate-to : root.spoken-language;
-                                        color: Theme.text-primary;
-                                        font-size: 13px;
-                                        vertical-alignment: center;
-                                    }
-                                    Path {
-                                        width: 10px; height: 6px;
-                                        y: (parent.height - self.height) / 2;
-                                        stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
-                                        viewbox-width: 10; viewbox-height: 6;
-                                        commands: "M1 1 L5 5 L9 1";
-                                    }
-                                }
-                                lang-dd-ta := TouchArea {
-                                    enabled: !root.is-rtl && !root.is-working;
-                                    clicked => { lang-popup.show(); }
-                                }
-                            }
+                    // Spoken language Row
+                    VerticalLayout {
+                        spacing: 5px;
+                        Text {
+                            text: root.lbl-spoken;
+                            color: Theme.text-muted;
+                            font-size: 11.5px;
+                            horizontal-alignment: root.is-rtl ? right : left;
                         }
+                        Rectangle {
+                            height: 34px;
+                            border-radius: 9px;
+                            background: lang-dd-ta.has-hover ? Theme.hover-bg : Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
 
-                        VerticalLayout {
-                            width: 22px;
-                            Rectangle { height: 20px; background: transparent; }
-                            Text {
-                                text: root.is-rtl ? "←" : "→";
-                                color: Theme.text-muted;
-                                font-size: 14px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                height: 34px;
-                            }
-                        }
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 5px;
-                            Text {
-                                text: root.is-rtl ? root.lbl-spoken : root.lbl-translate;
-                                color: Theme.text-muted;
-                                font-size: 11.5px;
-                                horizontal-alignment: root.is-rtl ? right : left;
-                            }
-                            Rectangle {
-                                height: 34px;
-                                border-radius: 9px;
-                                background: root.is-rtl ? (rtl-lang-ta.has-hover ? Theme.hover-bg : Theme.card-bg) : Theme.card-bg-muted;
-                                border-width: 1px;
-                                border-color: Theme.card-border;
-                                opacity: root.is-rtl ? 1.0 : 0.72;
-
-                                HorizontalLayout {
-                                    padding-left: 12px; padding-right: 12px;
-                                    alignment: space-between;
-                                    Text {
-                                        text: root.is-rtl ? root.spoken-language : root.translate-to;
-                                        color: Theme.text-secondary;
-                                        font-size: 13px;
-                                        vertical-alignment: center;
-                                    }
-                                    Path {
-                                        width: 10px; height: 6px;
-                                        y: (parent.height - self.height) / 2;
-                                        stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
-                                        viewbox-width: 10; viewbox-height: 6;
-                                        commands: "M1 1 L5 5 L9 1";
-                                    }
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px;
+                                alignment: space-between;
+                                Text {
+                                    text: root.spoken-language;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
                                 }
-                                rtl-lang-ta := TouchArea {
-                                    enabled: root.is-rtl && !root.is-working;
-                                    clicked => { lang-popup.show(); }
+                                Path {
+                                    width: 10px; height: 6px;
+                                    y: (parent.height - self.height) / 2;
+                                    stroke: Theme.text-muted; stroke-width: 1.6px; fill: transparent;
+                                    viewbox-width: 10; viewbox-height: 6;
+                                    commands: "M1 1 L5 5 L9 1";
                                 }
+                            }
+                            lang-dd-ta := TouchArea {
+                                enabled: !root.is-working;
+                                clicked => { lang-popup.show(); }
                             }
                         }
                     }
@@ -907,11 +853,11 @@ export component MainWindow inherits Window {
                             spacing: 8px;
                             alignment: center;
                             Path {
-                                width: 16px; height: 14px;
+                                width: 18px; height: 15px;
                                 y: (parent.height - self.height) / 2;
-                                stroke: Theme.accent-text; stroke-width: 1.7px; fill: transparent;
+                                stroke: Theme.accent-text; stroke-width: 1.8px; fill: transparent;
                                 viewbox-width: 24; viewbox-height: 20;
-                                commands: "M3 3h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-5 3V5a2 2 0 0 1 2-2Z M7 9h6 M15 9h2 M7 13h4 M13 13h4";
+                                commands: "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V5Z M7 8.5h10 M7 12h6";
                             }
                             Text {
                                 text: root.model-ready ? root.lbl-generate : root.model-label;
@@ -1246,6 +1192,28 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: "Glass opacity"; color: Theme.text-primary; font-size: 13px; vertical-alignment: center; }
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        for op in [0.65, 0.75, 0.86, 0.94, 1.0] : Rectangle {
+                                            height: 28px; border-radius: 7px;
+                                            background: abs(root.setting-glass-opacity - op) < 0.03 ? Theme.accent : Theme.hover-bg;
+                                            HorizontalLayout {
+                                                padding-left: 8px; padding-right: 8px;
+                                                Text {
+                                                    text: round(op * 100) + "%";
+                                                    color: abs(root.setting-glass-opacity - op) < 0.03 ? Theme.accent-text : Theme.text-primary;
+                                                    font-size: 11.5px;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                            TouchArea { clicked => { root.change-glass-opacity(op); } }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -1375,6 +1343,46 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            // Right-edge resize handle
+            TouchArea {
+                x: parent.width - 6px;
+                y: 50px;
+                width: 6px;
+                height: parent.height - 64px;
+                mouse-cursor: ew-resize;
+                moved => {
+                    if (self.pressed) {
+                        root.resize-window(self.mouse-x - self.pressed-x, 0px);
+                    }
+                }
+            }
+            // Bottom-edge resize handle
+            TouchArea {
+                x: 16px;
+                y: parent.height - 6px;
+                width: parent.width - 32px;
+                height: 6px;
+                mouse-cursor: ns-resize;
+                moved => {
+                    if (self.pressed) {
+                        root.resize-window(0px, self.mouse-y - self.pressed-y);
+                    }
+                }
+            }
+            // Bottom-right corner resize handle
+            TouchArea {
+                x: parent.width - 14px;
+                y: parent.height - 14px;
+                width: 14px;
+                height: 14px;
+                mouse-cursor: nwse-resize;
+                moved => {
+                    if (self.pressed) {
+                        root.resize-window(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
                     }
                 }
             }
