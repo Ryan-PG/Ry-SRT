@@ -34,7 +34,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev
+          sudo apt-get install -y libfontconfig1-dev libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev xvfb
 
       - name: Format check
         run: cargo fmt --all -- --check
@@ -53,7 +53,7 @@ jobs:
             ./target/release/rysrt.exe --smoke-test
             ./target/release/rysrt.exe status --json
           else
-            ./target/release/rysrt --smoke-test
+            xvfb-run -a ./target/release/rysrt --smoke-test
             ./target/release/rysrt status --json
           fi
         shell: bash
