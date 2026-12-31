@@ -34,7 +34,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev xvfb
+          sudo apt-get install -y libfontconfig1-dev libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev xvfb
 
       - name: Format check
         run: cargo fmt --all -- --check
