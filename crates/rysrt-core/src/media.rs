@@ -610,11 +610,46 @@ where
         ));
     }
 
+    let total_secs = (total_samples as f64 / SAMPLE_RATE as f64).max(probed_total);
+    let stem = media_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("subtitles");
+    let dir = media_path.parent().unwrap_or_else(|| Path::new("."));
+    let srt_path = unused_name(&dir.join(format!("{stem}.srt")), 1000);
+
+    if !complete || cancel.load(Ordering::Relaxed) {
+        on_progress(ProgressEvent {
+            stage: "Cancelled".to_string(),
+            fraction: 1.0,
+            seconds_done: total_secs,
+            seconds_total: total_secs,
+        });
+        return Ok(TranscribeResult {
+            srt_path,
+            txt_path: None,
+            cue_count: 0,
+            seconds_total: total_secs,
+            complete: false,
+        });
+    }
+
     tx.finish();
     for piece in tx {
         if cancel.load(Ordering::Relaxed) {
-            complete = false;
-            break;
+            on_progress(ProgressEvent {
+                stage: "Cancelled".to_string(),
+                fraction: 1.0,
+                seconds_done: total_secs,
+                seconds_total: total_secs,
+            });
+            return Ok(TranscribeResult {
+                srt_path,
+                txt_path: None,
+                cue_count: 0,
+                seconds_total: total_secs,
+                complete: false,
+            });
         }
         for w in piece {
             committed.push(Word {
@@ -627,13 +662,6 @@ where
     }
 
     let (want_srt, want_txt) = parse_output_format(output_format);
-    let total_secs = (total_samples as f64 / SAMPLE_RATE as f64).max(probed_total);
-    let stem = media_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("subtitles");
-    let dir = media_path.parent().unwrap_or_else(|| Path::new("."));
-    let srt_path = unused_name(&dir.join(format!("{stem}.srt")), 1000);
     let subtitles = build_subtitles(&committed, subtitle_settings)
         .map_err(|e| MediaError::Engine(e.to_string()))?;
 

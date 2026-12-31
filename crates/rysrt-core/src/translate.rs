@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
 
 const CHUNK_SIZE: usize = 10;
@@ -48,6 +50,8 @@ pub enum TranslateError {
     Http(String),
     #[error("invalid API response: {0}")]
     InvalidResponse(String),
+    #[error("cancelled")]
+    Cancelled,
 }
 
 /// Parses an `.srt` file preserving exact timestamps and cue ordering.
@@ -137,9 +141,21 @@ fn target_slug(target_language: &str) -> String {
     }
 }
 
+fn sleep_cancellable(secs: u64, cancel: &AtomicBool) -> bool {
+    let steps = secs * 5; // 200ms slices
+    for _ in 0..steps {
+        if cancel.load(Ordering::Relaxed) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    cancel.load(Ordering::Relaxed)
+}
+
 fn translate_chunk(
     cfg: &TranslateConfig,
     chunk: &[SrtCue],
+    cancel: &AtomicBool,
 ) -> Result<HashMap<usize, String>, TranslateError> {
     let base = cfg.base_url.trim().trim_end_matches('/');
     if base.is_empty() {
@@ -200,6 +216,9 @@ fn translate_chunk(
     let delays = [2_u64, 5, 10, 20];
     let mut last_err = String::new();
     for attempt in 0..=delays.len() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(TranslateError::Cancelled);
+        }
         let mut req = agent
             .post(&url)
             .header("Content-Type", "application/json")
@@ -228,7 +247,9 @@ fn translate_chunk(
                     if resp_str.trim().is_empty() {
                         last_err = format!("empty response body from API (HTTP {status})");
                         if attempt < delays.len() {
-                            std::thread::sleep(std::time::Duration::from_secs(delays[attempt]));
+                            if sleep_cancellable(delays[attempt], cancel) {
+                                return Err(TranslateError::Cancelled);
+                            }
                             continue;
                         }
                         return Err(TranslateError::InvalidResponse(last_err));
@@ -260,7 +281,9 @@ fn translate_chunk(
                     format!("HTTP {status}: {}", resp_str.trim())
                 };
                 if (status == 429 || status >= 500) && attempt < delays.len() {
-                    std::thread::sleep(std::time::Duration::from_secs(delays[attempt]));
+                    if sleep_cancellable(delays[attempt], cancel) {
+                        return Err(TranslateError::Cancelled);
+                    }
                     continue;
                 }
                 return Err(TranslateError::Http(last_err));
@@ -268,7 +291,9 @@ fn translate_chunk(
             Err(e) => {
                 last_err = e.to_string();
                 if attempt < delays.len() {
-                    std::thread::sleep(std::time::Duration::from_secs(delays[attempt]));
+                    if sleep_cancellable(delays[attempt], cancel) {
+                        return Err(TranslateError::Cancelled);
+                    }
                     continue;
                 }
                 return Err(TranslateError::Http(last_err));
@@ -283,6 +308,19 @@ fn translate_chunk(
 pub fn translate_srt_file<F>(
     srt_path: &Path,
     cfg: &TranslateConfig,
+    on_progress: F,
+) -> Result<TranslateResult, TranslateError>
+where
+    F: FnMut(usize, usize),
+{
+    translate_srt_file_controlled(srt_path, cfg, Arc::new(AtomicBool::new(false)), on_progress)
+}
+
+/// Translates an `.srt` file with cancellation support; writes no output if cancelled.
+pub fn translate_srt_file_controlled<F>(
+    srt_path: &Path,
+    cfg: &TranslateConfig,
+    cancel: Arc<AtomicBool>,
     mut on_progress: F,
 ) -> Result<TranslateResult, TranslateError>
 where
@@ -299,10 +337,21 @@ where
     on_progress(0, total);
 
     for (idx, chunk) in cues.chunks_mut(CHUNK_SIZE).enumerate() {
-        if idx > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(400));
+        if cancel.load(Ordering::Relaxed) {
+            return Err(TranslateError::Cancelled);
         }
-        let translated = translate_chunk(cfg, chunk)?;
+        if idx > 0 {
+            for _ in 0..2 {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(TranslateError::Cancelled);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+        let translated = translate_chunk(cfg, chunk, &cancel)?;
+        if cancel.load(Ordering::Relaxed) {
+            return Err(TranslateError::Cancelled);
+        }
         for cue in chunk.iter_mut() {
             if let Some(t) = translated.get(&cue.index) {
                 cue.text = t.trim().to_string();
@@ -310,6 +359,10 @@ where
         }
         done += chunk.len();
         on_progress(done, total);
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err(TranslateError::Cancelled);
     }
 
     let stem = srt_path

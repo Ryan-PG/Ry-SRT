@@ -19,7 +19,9 @@ use rysrt_core::status::{
     poll_control_commands, read_status_safe, send_control_command, write_status_atomic,
     write_worker_lock,
 };
-use rysrt_core::translate::{TranslateConfig, translate_srt_file};
+use rysrt_core::translate::{
+    TranslateConfig, TranslateError, translate_srt_file, translate_srt_file_controlled,
+};
 use slint::{ComponentHandle, ModelRc, PhysicalPosition, VecModel};
 use std::io::Write;
 use std::path::PathBuf;
@@ -1211,6 +1213,11 @@ fn wire_app(
                     ui.set_is_working(false);
                     match res {
                         Ok(out) => {
+                            if !out.complete {
+                                ui.set_is_complete(false);
+                                ui.set_has_srt_ready(false);
+                                return;
+                            }
                             let srt_written = out.srt_path.is_file();
                             let primary_path = if srt_written {
                                 out.srt_path.clone()
@@ -1273,10 +1280,21 @@ fn wire_app(
         }
     });
 
+    let ui_weak = ui.as_weak();
     let state_c = state.clone();
     ui.on_stop_clicked(move || {
         if let Some(flag) = &state_c.lock().unwrap().cancel_flag {
             flag.store(true, Ordering::Relaxed);
+        }
+        if let Some(ui) = ui_weak.upgrade() {
+            ui.set_stage_text(
+                if ui.get_is_rtl() {
+                    "در حال لغو…"
+                } else {
+                    "Cancelling…"
+                }
+                .into(),
+            );
         }
     });
 
@@ -1290,8 +1308,9 @@ fn wire_app(
     let ui_weak = ui.as_weak();
     let state_c = state.clone();
     ui.on_translate_srt_clicked(move || {
+        let cancel_flag = Arc::new(AtomicBool::new(false));
         let (srt_path, cfg) = {
-            let g = state_c.lock().unwrap();
+            let mut g = state_c.lock().unwrap();
             let path = g
                 .last_srt
                 .clone()
@@ -1315,6 +1334,7 @@ fn wire_app(
                 }
                 return;
             };
+            g.cancel_flag = Some(cancel_flag.clone());
             let cfg = TranslateConfig {
                 base_url: g.settings.translate_base_url.clone(),
                 api_key: g.settings.translate_api_key.clone(),
@@ -1338,7 +1358,7 @@ fn wire_app(
         let st_bg = state_c.clone();
         std::thread::spawn(move || {
             let ui_p = ui_bg.clone();
-            let res = translate_srt_file(&srt_path, &cfg, |done, total| {
+            let res = translate_srt_file_controlled(&srt_path, &cfg, cancel_flag, |done, total| {
                 let frac = if total > 0 {
                     (done as f32 / total as f32).clamp(0.05, 0.99)
                 } else {
@@ -1374,6 +1394,7 @@ fn wire_app(
                                 format!("{} cues → {}", out.cue_count, name).into(),
                             );
                         }
+                        Err(TranslateError::Cancelled) => {}
                         Err(e) => {
                             ui.set_error_message(e.to_string().into());
                         }
