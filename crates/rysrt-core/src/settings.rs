@@ -246,15 +246,7 @@ fn dirs_config_legacy() -> Option<PathBuf> {
     Some(base.join("RySRT").join("RySRT.conf"))
 }
 
-pub fn resolve_data_dirs() -> (PathBuf, PathBuf, bool) {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let portable = dir.join("tinyasr_data");
-            if portable.is_dir() {
-                return (portable.clone(), portable.join("models"), true);
-            }
-        }
-    }
+pub fn shared_user_models_dir() -> PathBuf {
     #[cfg(windows)]
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -264,8 +256,38 @@ pub fn resolve_data_dirs() -> (PathBuf, PathBuf, bool) {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
         .unwrap_or_else(|| PathBuf::from("."));
-    let root = base.join("RySRT");
-    (root.clone(), root.join("models"), false)
+    base.join("RySRT").join("models")
+}
+
+pub fn resolve_data_dirs() -> (PathBuf, PathBuf, bool) {
+    let shared_models = shared_user_models_dir();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let portable = dir.join("tinyasr_data");
+            if portable.is_dir() {
+                let local_models = portable.join("models");
+                // Reuse shared per-user models across portable updates unless the user
+                // explicitly placed .tzf models inside the portable folder.
+                let has_local_tzf = fs::read_dir(&local_models)
+                    .ok()
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .any(|e| e.path().extension().and_then(|s| s.to_str()) == Some("tzf"));
+                let models_dir = if has_local_tzf {
+                    local_models
+                } else {
+                    shared_models
+                };
+                return (portable, models_dir, true);
+            }
+        }
+    }
+    let root = shared_models
+        .parent()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    (root, shared_models, false)
 }
 
 #[cfg(test)]
