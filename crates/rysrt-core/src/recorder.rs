@@ -125,8 +125,10 @@ fn run_mic_loop(
     stop_flag: Arc<AtomicBool>,
     snapshot: Arc<Mutex<MicSnapshot>>,
 ) -> Result<(), String> {
-    let asr_bytes = std::fs::read(&model_path).map_err(|e| e.to_string())?;
-    let vad_bytes = std::fs::read(&vad_path).map_err(|e| e.to_string())?;
+    let asr_bytes = std::fs::read(&model_path)
+        .map_err(|e| format!("Missing model ({}): {e}", model_path.display()))?;
+    let vad_bytes = std::fs::read(&vad_path)
+        .map_err(|e| format!("Missing VAD ({}): {e}", vad_path.display()))?;
     let mut models = tinyasr::Models::load(tinyasr::Files {
         asr: &asr_bytes,
         vad: &vad_bytes,

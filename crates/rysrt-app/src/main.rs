@@ -464,7 +464,16 @@ fn wire_app(
                 &g.settings.mic_model
             };
             let is_rtl = g.settings.ui_language == "fa";
-            let model_path = g.models_dir.join(format!("{effective_model}.tzf"));
+            let mut model_path = g.models_dir.join(format!("{effective_model}.tzf"));
+            if !model_path.is_file() {
+                if let Some(found) = rysrt_core::models::CATALOG
+                    .iter()
+                    .map(|m| g.models_dir.join(format!("{}.tzf", m.id)))
+                    .find(|p| valid_model_file(p))
+                {
+                    model_path = found;
+                }
+            }
             let vad_path = g.models_dir.join(SILERO_VAD_NAME);
             let out_dir = g.data_dir.join("subtitles");
             match MicRecorder::start(
@@ -926,7 +935,16 @@ fn wire_app(
         } else {
             &g.settings.mic_model
         };
-        let model_path = g.models_dir.join(format!("{effective_model}.tzf"));
+        let mut model_path = g.models_dir.join(format!("{effective_model}.tzf"));
+        if !model_path.is_file() {
+            if let Some(found) = rysrt_core::models::CATALOG
+                .iter()
+                .map(|m| g.models_dir.join(format!("{}.tzf", m.id)))
+                .find(|p| valid_model_file(p))
+            {
+                model_path = found;
+            }
+        }
         let vad_path = g.models_dir.join(SILERO_VAD_NAME);
         let lang = g.settings.spoken_language.clone();
         let threads = g.settings.threads;
@@ -1508,7 +1526,16 @@ fn wire_app(
         } else {
             &g.settings.mic_model
         };
-        let model_path = g.models_dir.join(format!("{effective_model}.tzf"));
+        let mut model_path = g.models_dir.join(format!("{effective_model}.tzf"));
+        if !model_path.is_file() {
+            if let Some(found) = rysrt_core::models::CATALOG
+                .iter()
+                .map(|m| g.models_dir.join(format!("{}.tzf", m.id)))
+                .find(|p| valid_model_file(p))
+            {
+                model_path = found;
+            }
+        }
         let vad_path = g.models_dir.join(SILERO_VAD_NAME);
         let out_dir = g.data_dir.join("subtitles");
         match MicRecorder::start(
